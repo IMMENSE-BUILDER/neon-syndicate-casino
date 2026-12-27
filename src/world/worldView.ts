@@ -20,6 +20,7 @@ import { VaultShell } from './shellVault';
 export class WorldView implements View {
   readonly name = 'world';
   readonly mats: Materials;
+  readonly ready: Promise<void>;
   private shells: Record<FloorId, Shell>;
   private fields: Record<FloorId, LightField>;
   private furniture: Record<FloorId, Furniture>;
@@ -30,13 +31,13 @@ export class WorldView implements View {
   private backdrop: { group: THREE.Group; key: string } | null = null;
   private lighting: Lighting;
   private lit = new Set<FloorId>();
-  private warmed = false;
   private pending = (Object.keys(CATALOG) as BuildingKind[]).flatMap((k) => ([1, 2, 3] as const).map((l) => [k, l] as const));
   private frame = 0;
 
   constructor(private ctx: ViewContext) {
     const { game, stage, rig } = ctx;
     this.mats = new Materials(stage.renderer);
+    this.ready = this.mats.ready;
     this.lighting = new Lighting(game, stage, rig, this.mats);
     const parts = new SharedParts(this.mats);
     this.shells = { '1F': new MainShell(this.mats), '2F': new MezzShell(this.mats, parts), B1: new VaultShell(this.mats) };
@@ -59,23 +60,24 @@ export class WorldView implements View {
     game.bus.on('buildingStatus', ({ building }) => this.lit.delete(building.floor));
     stage.canvas.addEventListener('webglcontextrestored', () => { this.lighting.restore(); this.lit.clear(); });
     game.bus.on('wingUnlocked', () => this.lit.clear());
+    this.warm();
   }
 
   private agents(): Agent[] { const s = this.ctx.game.state; return [...s.patrons, ...s.staff, ...s.intruders]; }
 
-  /** Uploads and compiles the other floors during loading, so the first visit does not stall. */
+  /** Uploads and compiles every floor while the textures are still being painted, so neither the start nor a first visit stalls. */
   private warm(): void {
-    this.warmed = true;
     const { game, stage, rig } = this.ctx;
+    rig.update(0);
     for (const f of FLOORS) {
       this.shells[f].syncWings(game.state);
       // A long step settles the cutaway walls before anything is shown.
       this.shells[f].update(1, rig.yaw, [], game.state);
-      if (f === game.ui.floor) continue;
       stage.setFloor(f);
       this.furniture[f].sync(game.state.buildings);
       this.furniture[f].update(0, 0, true);
       if (f === '2F') this.syncBackdrop();
+      this.people.update(0, 0, f, this.agents());
       this.lighting.update(0, f);
       stage.render(0);
     }
@@ -83,7 +85,6 @@ export class WorldView implements View {
   }
 
   update(dt: number, simDt: number): void {
-    if (!this.warmed) this.warm();
     // Build the rest of the catalogue a little at a time, ready for the build menu.
     if (++this.frame % 6 === 0) { const next = this.pending.shift(); if (next) model(...next); }
     const { game, stage, rig } = this.ctx;

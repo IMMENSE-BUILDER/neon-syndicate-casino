@@ -43,7 +43,7 @@ export function createSettings(hud: Hud, modals: ModalLayer): void {
         h('div', {}, h('h3', {}, 'Sound'), toggle('Sound', () => !a.muted, (v) => { a.muted = !v; hud.audio.unlock(); }), slider('master', 'Overall'), slider('music', 'Lounge music'), slider('ambience', 'Crowd and room'), slider('effects', 'Effects and alarms'),
           h('h3', {}, 'Display'), toggle('Neon glow', () => hud.prefs.glow, (v) => { hud.prefs.glow = v; }), toggle('Jump to the vault on a breach', () => hud.prefs.autoFocusBreach, (v) => { hud.prefs.autoFocusBreach = v; })),
         h('div', {}, h('h3', {}, 'Controls'), h('dl', { class: 'keys' }, ...KEYS.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
-          h('h3', {}, 'Game'), saved, h('div', { class: 'btns' }, save, h('button', { type: 'button', class: 'btn', onclick: () => { modals.close(); hud.prefs.lessons = []; hud.startGuide(); } }, 'Show guide'), h('button', { type: 'button', class: 'btn danger', onclick: newGame }, 'New game')))),
+          h('h3', {}, 'Game'), saved, h('div', { class: 'btns' }, save, h('button', { type: 'button', class: 'btn', onclick: () => { modals.close(); hud.prefs.lessons = []; hud.savePrefs(); hud.startGuide(); } }, 'Show guide'), h('button', { type: 'button', class: 'btn danger', onclick: newGame }, 'New game')))),
     });
   };
   hud.openSettings = open;

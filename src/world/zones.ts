@@ -26,7 +26,10 @@ export function carpetDistance(floor: FloorId, x: number, z: number): number {
 }
 
 /** Bakes the floor zones the floor shader reads. See `Materials.floor` for channel meaning. */
+const baked = new Map<FloorId, THREE.DataTexture>();
 export function zoneMap(floor: FloorId): THREE.DataTexture {
+  const had = baked.get(floor);
+  if (had) return had;
   const p = PLANS[floor];
   const w = p.w * PX;
   const h = p.d * PX;
@@ -66,5 +69,6 @@ export function zoneMap(floor: FloorId): THREE.DataTexture {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = t.minFilter = THREE.LinearFilter;
   t.needsUpdate = true;
+  baked.set(floor, t);
   return t;
 }

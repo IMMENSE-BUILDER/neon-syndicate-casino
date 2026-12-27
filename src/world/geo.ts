@@ -34,6 +34,10 @@ const COL = new THREE.Color();
 
 type Pt = [number, number];
 
+/** Panelling repeats the same few boxes thousands of times. */
+const BOXES = new Map<string, THREE.BufferGeometry>();
+const SHIFT = new THREE.Matrix4();
+
 /**
  * Merges primitives into one geometry carrying per-vertex PBR parameters, so a
  * whole piece of furniture renders in a single draw call.
@@ -148,9 +152,13 @@ export class Builder {
 
   /** Axis-aligned box centred on x/z, resting on y. `bevel` chamfers every edge. */
   box(s: Surface, w: number, h: number, d: number, x = 0, y = 0, z = 0, bevel = 0): this {
-    const g = bevel > 0 ? chamferBox(w, h, d, Math.min(bevel, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
-    g.translate(x, y + h / 2, z);
-    return this.add(g, s);
+    const key = `${w},${h},${d},${bevel}`;
+    let g = BOXES.get(key);
+    if (!g) BOXES.set(key, (g = bevel > 0 ? chamferBox(w, h, d, Math.min(bevel, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d)));
+    this.stack.push(this.top.clone().multiply(SHIFT.makeTranslation(x, y + h / 2, z)));
+    this.add(g, s);
+    this.stack.pop();
+    return this;
   }
 
   cyl(s: Surface, r0: number, r1: number, h: number, x = 0, y = 0, z = 0, seg = 16, open = false): this {

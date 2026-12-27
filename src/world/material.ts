@@ -73,6 +73,7 @@ export interface Patch { skinned?: boolean; instanced?: boolean; ghost?: boolean
 
 export class Materials {
   readonly uniforms: WorldUniforms;
+  readonly ready: Promise<void>;
   readonly rig = { value: null as THREE.DataTexture | null };
   /** Shells and other one-off merged geometry. */
   readonly solid: THREE.MeshStandardMaterial;
@@ -87,6 +88,7 @@ export class Materials {
 
   constructor(renderer: THREE.WebGLRenderer) {
     const set = buildTextures(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    this.ready = set.ready;
     this.uniforms = {
       uAlb: { value: set.albedo }, uNrm: { value: set.normal }, uAtlas: { value: printAtlas() },
       uTime: { value: 0 }, uPower: { value: 1 }, uNeon: { value: 1 }, uField: { value: null }, uFieldSize: { value: new THREE.Vector2(1, 1) },
