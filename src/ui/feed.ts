@@ -7,7 +7,7 @@ import { clock, h, icon, setAttr, setText, short, signed } from './dom';
 import type { Hud, ReportTab, Widget } from './hud';
 import type { IconName } from './icons';
 
-export interface FeedItem { id: number; key: string; title: string; body: string; severity: Severity; icon: IconName; stamp: string; born: number; count: number; place?: Place; selection?: Selection; alertId?: number; report?: ReportTab }
+export interface FeedItem { id: number; key: string; title: string; body: string; severity: Severity; icon: IconName; stamp: string; born: number; count: number; place?: Place; selection?: Selection; alertId?: number; report?: ReportTab; /** Came from a `notify` message rather than a typed event. */ told?: boolean }
 type Draft = Omit<FeedItem, 'id' | 'stamp' | 'born' | 'count' | 'body'> & { body?: string };
 
 const LIFETIME: Record<Severity, number> = { info: 14, good: 18, warn: 40, danger: 60 };
@@ -25,10 +25,10 @@ export class FeedStore {
 
   push(d: Draft, stamp: string): void {
     const near = (a?: Place, b?: Place): boolean => !!a && !!b && a.floor === b.floor && Math.hypot(a.x - b.x, a.z - b.z) < 2;
-    const same = this.log.find((x) => this.now - x.born < MERGE_SECONDS && (x.key === d.key || (d.alertId !== undefined && x.alertId === d.alertId) || (x.severity === d.severity && near(x.place, d.place))));
+    const same = this.log.find((x) => this.now - x.born < MERGE_SECONDS && (x.key === d.key || (d.alertId !== undefined && x.alertId === d.alertId) || (!!x.told !== !!d.told && x.severity === d.severity && near(x.place, d.place))));
     if (same) {
-      if (same.key === d.key) same.count++;
-      same.body ||= d.body ?? '';
+      if (same.key === d.key && !!same.told === !!d.told) same.count++;
+      if (d.told && d.body && d.alertId === undefined) same.body = d.body;
       same.selection ??= d.selection;
       same.place ??= d.place;
       same.alertId ??= d.alertId;
@@ -56,7 +56,7 @@ export function createFeed(hud: Hud): Widget & { log: Widget } {
   const { bus } = game;
 
   bus.on('notify', (n: GameEvents['notify']) => add({
-    key: n.title, title: n.title, body: n.body, severity: n.severity, place: n.place, selection: n.selection, alertId: n.alertId,
+    told: true, key: n.title, title: n.title, body: n.body, severity: n.severity, place: n.place, selection: n.selection, alertId: n.alertId,
     icon: n.alertId !== undefined ? 'camera' : { info: 'bell', good: 'star', warn: 'warn', danger: 'warn' }[n.severity] as IconName,
     report: /overdrawn|receivership/i.test(n.title) ? 'bank' : /^Milestone/.test(n.title) ? 'rating' : undefined,
   }));
@@ -71,17 +71,10 @@ export function createFeed(hud: Hud): Widget & { log: Widget } {
     if (hud.alertId === null && !game.ui.selection && !game.ui.build) hud.alertId = alert.id;
   });
   bus.on('cheaterCaught', ({ patron, confiscated }) => add({ key: `caught${patron.id}`, title: 'Cheat caught', body: `${patron.name}, ${short(confiscated)} confiscated`, severity: 'good', icon: 'check', place: { floor: patron.floor, x: patron.x, z: patron.z } }));
-  bus.on('power', ({ floor, on }) => add({ key: `power${floor}`, title: on ? `Power restored on ${floor}` : `Power lost on ${floor}`, body: on ? '' : 'Games and cameras are down', severity: on ? 'info' : 'danger', icon: 'bolt', place: { floor, x: 0, z: 0 } }));
-  bus.on('heistStage', ({ stage }) => {
-    const text = { recon: ['Suspicious crew sighted', 'Disguised strangers are probing the building', 'warn'], breach: ['Vault breach', 'Armed intruders are inside', 'danger'], looting: ['Vault is being looted', 'Stop them before they reach an exit', 'danger'], escape: ['Crew is escaping', 'They are carrying your cash', 'danger'] } as const;
-    if (stage === 'none') return;
-    const [title, body, severity] = text[stage];
-    const at = game.state.intruders[0];
-    add({ key: `heist${stage}`, title, body, severity, icon: 'mask', place: at && stage !== 'recon' ? { floor: at.floor, x: at.x, z: at.z } : undefined });
-    if (stage === 'breach' && hud.prefs.autoFocusBreach) hud.goToVault();
-  });
-  bus.on('heistEnded', ({ repelled, stolen }) => add({ key: 'heistEnd', title: repelled ? 'Heist repelled' : 'The crew got away', body: stolen > 0 ? `${short(stolen)} lost` : 'Nothing was taken', severity: repelled ? 'good' : 'danger', icon: 'vault' }));
-  bus.on('eventStarted', ({ event }) => add({ key: `event${event.id}`, title: EVENT_INFO[event.kind].name, body: EVENT_INFO[event.kind].blurb, severity: event.kind === 'powerSurge' || event.kind === 'tipOff' ? 'warn' : 'good', icon: ({ whaleBus: 'bus', pokerNight: 'cards', powerSurge: 'bolt', tipOff: 'mask' } as const)[event.kind], report: 'events' }));
+  bus.on('power', ({ floor, on }) => add({ key: on ? `Power restored on ${floor}` : `Power lost on ${floor}`, title: on ? `Power restored on ${floor}` : `Power lost on ${floor}`, body: on ? '' : 'Games and cameras are down', severity: on ? 'info' : 'danger', icon: 'bolt', place: { floor, x: 0, z: 0 } }));
+  // Security narrates heists itself through `notify`; only the camera jump is handled here.
+  bus.on('heistStage', ({ stage }) => { if (stage === 'breach' && hud.prefs.autoFocusBreach) hud.goToRaid(); });
+  bus.on('eventStarted', ({ event }) => event.kind !== 'tipOff' && event.kind !== 'powerSurge' && add({ key: `event${event.id}`, title: EVENT_INFO[event.kind].name, body: EVENT_INFO[event.kind].blurb, severity: 'good', icon: event.kind === 'whaleBus' ? 'bus' : 'cards', report: 'events' }));
   bus.on('dayEnded', ({ report }) => add({ key: `day${report.day}`, title: `Day ${report.day} closed`, body: `Net ${signed(report.net)}`, severity: report.net >= 0 ? 'good' : 'warn', icon: 'finances', report: 'overview' }));
   bus.on('wingUnlocked', ({ wing }) => { const w = WINGS.find((x) => x.id === wing); if (w) add({ key: `wing${wing}`, title: `${w.name} opened`, body: 'Ready to build', severity: 'good', icon: 'map', place: { floor: w.floor, x: 0, z: 0 } }); });
 
@@ -122,7 +115,7 @@ export function createFeed(hud: Hud): Widget & { log: Widget } {
     el: liveList,
     tick() {
       store.tick(performance.now() / 1000, new Set(game.state.security.alerts.filter((a) => a.status === 'open' || a.status === 'dispatched').map((a) => a.id)));
-      sync(liveList, liveRows, store.live.filter((x) => x.alertId === undefined || x.alertId !== hud.alertId).slice(0, MAX_VISIBLE));
+      sync(liveList, liveRows, store.live.filter((x) => x.alertId === undefined || x.alertId !== hud.alertId || game.ui.selection !== null).slice(0, MAX_VISIBLE));
     },
     log: {
       el: logEl,

@@ -101,6 +101,12 @@ export class Hud {
     this.refresh();
   }
 
+  /** Follow the raiders if they can be seen, otherwise show the vault door. */
+  goToRaid(): void {
+    const i = this.game.state.intruders.find((x) => !x.disguised && x.hp > 0);
+    if (i) this.game.focus(i.floor, i.x, i.z); else this.goToVault();
+  }
+
   goToVault(): void {
     const c = LANDMARKS.vaultDoor.cells[0];
     const p = cellToWorld('B1', c.cx + 4, c.cz);

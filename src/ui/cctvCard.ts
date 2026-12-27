@@ -31,7 +31,7 @@ export function createCctvCard(hud: Hud): Widget {
   const send = h('button', { type: 'button', class: 'gold-btn eject', onclick: () => {
     const a = current();
     if (!a || isBlocked(send)) return;
-    if (!hud.security?.dispatch(a.id)) hud.toast('No guard is free to respond');
+    hud.security?.dispatch(a.id);
     hud.refresh();
   } }, icon('target', 22), sendText);
   const inspect = h('button', { type: 'button', class: 'text-btn', onclick: () => { const a = current(); if (a) hud.goTo({ type: 'patron', id: a.patronId }); } }, 'Betting pattern');
@@ -74,7 +74,8 @@ export function createCctvCard(hud: Hud): Widget {
       setText(sendText, { open: 'Eject & confiscate', dispatched: 'Guards on the way', resolved: 'Target ejected', dismissed: 'Alert dismissed', escaped: 'Target got away' }[a.status]);
       setBlocked(send, a.status !== 'open' ? 'This alert is already handled' : !p ? 'The guest has left' : null);
       setAttr(inspect, 'disabled', !p);
-      setAttr(dismiss, 'disabled', over || a.status === 'dispatched');
+      setAttr(dismiss, 'disabled', over);
+      setText(dismiss, a.status === 'dispatched' ? 'Call guards off' : 'Dismiss alert');
       setFlag(el, 'done', over);
       const all = openList();
       setAttr(pager, 'hidden', all.length < 2);

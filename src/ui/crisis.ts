@@ -9,18 +9,20 @@ export function createBanner(hud: Hud): Widget {
   const { game } = hud;
   const title = h('b');
   const sub = h('span');
-  const go = h('button', { type: 'button', class: 'banner', 'aria-live': 'assertive', hidden: true, title: 'Go to the vault', onclick: () => { const i = game.state.intruders.find((x) => !x.disguised && x.hp > 0); if (i) game.focus(i.floor, i.x, i.z); else hud.goToVault(); hud.refresh(); } }, h('div', { class: 'banner-main' }, title), sub);
+  const go = h('button', { type: 'button', class: 'banner', 'aria-live': 'assertive', hidden: true, title: 'Go to the trouble', onclick: () => { hud.goToRaid(); hud.refresh(); } }, h('div', { class: 'banner-main' }, title), sub);
   return {
     el: go,
     tick() {
       const { security: q, intruders } = game.state;
       const { stage } = q.heist;
+      const armed = intruders.filter((i) => !i.disguised && i.hp > 0);
+      const upstairs = armed.length > 0 && armed.every((i) => i.floor !== 'B1');
       const raid = stage === 'breach' || stage === 'looting' || stage === 'escape';
       setAttr(go, 'hidden', !raid && !q.lockdown);
       if (!raid && !q.lockdown) return;
-      const left = intruders.filter((i) => i.hp > 0 && i.pose !== 'downed').length;
-      setText(title, raid ? `${{ breach: 'Vault breach', looting: 'Vault being looted', escape: 'Crew escaping' }[stage]} - ${q.lockdown ? 'Lockdown active' : 'Sound the lockdown'}` : 'Lockdown active');
-      setText(sub, raid ? `${left} hostile${left === 1 ? '' : 's'}, door ${Math.max(0, Math.round((q.vaultDoor.hp / q.vaultDoor.maxHp) * 100))}%${q.heist.stolen > 0 ? `, ${short(q.heist.stolen)} taken` : ''}` : 'Checkpoints sealed. Lift it when the building is clear.');
+      const left = armed.filter((i) => i.pose !== 'downed').length;
+      setText(title, raid ? `${{ breach: upstairs ? 'Armed raid' : 'Vault breach', looting: upstairs ? 'Cage being looted' : 'Vault being looted', escape: 'Crew escaping' }[stage]} - ${q.lockdown ? 'Lockdown active' : 'Sound the lockdown'}` : 'Lockdown active');
+      setText(sub, raid ? `${left} hostile${left === 1 ? '' : 's'}${upstairs ? ` on ${armed[0].floor}` : `, vault door ${Math.max(0, Math.round((q.vaultDoor.hp / q.vaultDoor.maxHp) * 100))}%`}${q.heist.stolen > 0 ? `, ${short(q.heist.stolen)} taken` : ''}` : 'Checkpoints sealed. Lift it when the building is clear.');
     },
   };
 }

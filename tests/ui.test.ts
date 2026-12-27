@@ -32,7 +32,7 @@ describe('feed', () => {
     const f = new FeedStore();
     f.tick(0, new Set());
     f.push({ key: 'alert1', title: 'Card counting', severity: 'warn', icon: 'camera', alertId: 1 }, '');
-    f.push({ key: 'CCTV alert', title: 'CCTV alert', severity: 'danger', icon: 'camera', alertId: 1 }, '');
+    f.push({ told: true, key: 'CCTV alert', title: 'CCTV alert', severity: 'danger', icon: 'camera', alertId: 1 }, '');
     f.push({ key: 'x', title: 'Hello', severity: 'info', icon: 'bell' }, '');
     f.push({ key: 'x', title: 'Hello', severity: 'info', icon: 'bell' }, '');
     expect(f.live).toHaveLength(2);

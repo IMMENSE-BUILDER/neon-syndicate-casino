@@ -177,7 +177,7 @@ export function createInspector(hud: Hud): Widget {
     const chart = h('canvas', { class: 'chart', role: 'img' });
     const send = h('button', { type: 'button', class: 'gold-btn', onclick: () => {
       if (isBlocked(send)) { hud.toast(send.title); return; }
-      if (!hud.security?.dispatchTo(id)) hud.toast('No guard is free to respond');
+      hud.security?.dispatchTo(id);
       hud.refresh();
     } }, icon('target', 18));
     const sendText = h('b');

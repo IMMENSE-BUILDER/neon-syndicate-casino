@@ -51,7 +51,7 @@ export function createTopbar(hud: Hud): Widget {
 
   const status = h('button', { type: 'button', class: 'status', onclick: () => {
     const open = game.state.security.alerts.find((a) => a.status === 'open');
-    if (game.state.security.heist.stage !== 'none') hud.goToVault();
+    if (game.state.security.heist.stage !== 'none') hud.goToRaid();
     else if (open) hud.showAlert(open.id);
     else { game.setOverlay(!game.ui.securityOverlay); hud.refresh(); }
   } });
