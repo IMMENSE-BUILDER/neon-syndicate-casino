@@ -12,7 +12,13 @@ import { createWorldViews } from './world';
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
-const state = (params.has('new') ? null : loadSave()) ?? starterState(seed);
+const saved = loadSave();
+const fresh = params.has('new') && (!saved || window.confirm('Start a new casino? It will replace your saved one.'));
+if (params.has('new')) {
+  params.delete('new');
+  history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
+}
+const state = (fresh ? null : saved) ?? starterState(seed);
 const game = createGame(state);
 const stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
 const rig = new CameraRig(stage.camera);
