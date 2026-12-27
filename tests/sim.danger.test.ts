@@ -160,8 +160,9 @@ describe('several days with security running', () => {
     const taken = sum('gaming') - sum('jackpots') + sum('bar') + sum('tips');
     expect(taken + sum('confiscation')).toBeCloseTo(spent, 0);
     const carried = g.state.intruders.reduce((a, x) => a + x.loot, 0);
-    const out = sum('comps') + sum('repairs') + sum('upkeep') + sum('theft');
-    expect(houseMoney(g) + carried - start).toBeCloseTo(taken + sum('confiscation') - out, 0);
+    const earned = sum('event') + sum('sale');
+    const out = (['comps', 'repairs', 'wages', 'upkeep', 'interest', 'theft'] as const).reduce((a, k) => a + sum(k), 0);
+    expect(houseMoney(g) + carried - g.state.economy.loan - start).toBeCloseTo(taken + sum('confiscation') + earned - out, 0);
 
     run(g, 300, () => { g.state.security.ops!.nextHeistAt = Infinity; });
     if (g.state.security.heist.stage === 'none') {
