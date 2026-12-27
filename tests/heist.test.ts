@@ -227,6 +227,9 @@ describe('rally points', () => {
     expect(at('pincer', HALL)).toBeGreaterThan(1);
     expect(at('pincer', EAST)).toBeLessThan(1);
     expect(at('assault', [19, 8])).toBe(1);
+    expect(at('assault', [42, 21])).toBe(1);
+    expect(at('tunnel', [1, 25])).toBe(1);
+    expect(at('assault', [1, 25])).toBeLessThan(1);
   });
 
   it('are suggested in the raid warning', () => {

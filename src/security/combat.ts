@@ -80,8 +80,10 @@ export function stance(game: Game): { aim: number; harm: number } {
   const doors = [h.entry, ...(h.flank ? [h.flank] : [])].map((e) => GATE[e.x < 0 ? 'west' : 'east']);
   const far = Math.max(...doors.map((d) => dist(r, d)));
   if (far <= (doors.length > 1 ? RALLY.between : RALLY.reach)) return RALLY.ready;
-  // Behind the inner door there is only one way they can come.
-  return r.z < GATE.north.z ? RALLY.plain : RALLY.caught;
+  // Out past the right checkpoint, or behind the inner door, there is only one way they can come.
+  const [door] = doors;
+  const outside = doors.length === 1 && r.x * Math.sign(door.x) > Math.abs(door.x);
+  return outside || r.z < GATE.north.z ? RALLY.plain : RALLY.caught;
 }
 
 const braced = (game: Game, a: Combatant): { aim: number; harm: number } => {
