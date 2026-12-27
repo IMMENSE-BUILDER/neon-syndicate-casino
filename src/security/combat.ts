@@ -22,6 +22,7 @@ export const nearestFoe = (game: Game, a: Combatant, foes: Combatant[]): Combata
   let best: Combatant | null = null;
   let bd: number = COMBAT.range;
   for (const f of foes) {
+    if (!standing(f)) continue;
     const d = dist(a, f);
     if (d < bd && lineOfFire(game, a, f)) { bd = d; best = f; }
   }
