@@ -33,7 +33,7 @@ Object.assign(window, { __nsc: { game, stage, rig, skip } });
 
 let last = performance.now();
 stage.renderer.setAnimationLoop((now: number) => {
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
   last = now;
   input.update(dt);
   game.advance(dt);
