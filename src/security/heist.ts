@@ -55,7 +55,8 @@ export class Heist {
     const ops = opsOf(game.state);
     ops.tip = 0.25;
     game.state.security.heist.threat = Math.min(1, game.state.security.heist.threat + 0.25);
-    ops.nextHeistAt = Math.min(ops.nextHeistAt < 0 ? Infinity : ops.nextHeistAt, game.state.time + game.rng.range(50, 100));
+    const soonest = Math.max(game.state.time, (ops.lastRaidAt ?? -Infinity) + HEIST.gap);
+    ops.nextHeistAt = Math.min(ops.nextHeistAt < 0 ? Infinity : ops.nextHeistAt, soonest + game.rng.range(50, 100));
     this.tell(game, 'Informant tip-off', 'A rival crew is planning to hit the casino soon. Check cameras, power and guard positions.', 'warn');
   }
 
@@ -86,7 +87,7 @@ export class Heist {
     const open = (Object.keys(STYLES) as HeistStyle[]).filter((k) => STYLES[k] <= threat && k !== ops.lastStyle);
     const style: HeistStyle = cage ? 'assault' : forced ?? game.rng.pick(open);
     if (!cage) ops.lastStyle = style;
-    if (style === 'charges') waves.shift();
+    if (style === 'charges' || !(s.totals.heistsLost + s.totals.heistsRepelled)) waves.shift();
     if (style === 'pincer') waves.unshift('gunman');
     ops.heist = {
       style, flank: style === 'pincer' ? cell(LANDMARKS.stormDrain) : null, intel: false, bossDown: false,
@@ -447,7 +448,8 @@ export class Heist {
     this.gates.clear();
     s.security.rally = null;
     if (s.security.lockdown) this.facility.setLockdown(false, game, true);
-    this.schedule(game, fought ? 1 : HEIST.retry);
+    ops.lastRaidAt = s.time;
+    this.schedule(game, !fought ? HEIST.retry : repelled ? 1 : HEIST.lieLow);
     game.bus.emit('heistEnded', { repelled, stolen: h.stolen });
     if (fought) this.tell(game, repelled ? 'Heist repelled' : 'Heist over', repelled ? 'Not a single banknote left the building.' : `The crew got away with $${Math.round(h.stolen).toLocaleString()}.`, repelled ? 'good' : 'danger');
   }

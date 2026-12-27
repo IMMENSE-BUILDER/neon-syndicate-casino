@@ -146,7 +146,8 @@ export class Guards {
       return true;
     };
     if (rally && (g.postId === null || lockdown)) return go2(this.formation(game, rally, slot), 'Holding the rally point', foes[0] ?? h?.entry);
-    if (!lockdown && !(hot && h && g.floor === (h.target === 'cage' ? '1F' : 'B1'))) return false;
+    const called = hot && h && (g.floor === (h.target === 'cage' ? '1F' : 'B1') || (g.postId === null && s.security.heist.t > GUARD.radio) || s.security.heist.stage !== 'breach');
+    if (!lockdown && !called) return false;
     if (h?.target === 'cage' && hot) {
       const near = this.nearest(g, foes);
       if (near) return go2(near, 'Rushing to the cage');

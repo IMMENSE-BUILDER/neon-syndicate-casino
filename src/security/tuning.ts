@@ -21,6 +21,8 @@ export const GUARD = {
   walk: 1.45, run: 3.5, reach: 1.25, confront: 1.8,
   /** Guards within a post's aura react and move faster and heal quicker. */
   postSpeed: [1.15, 1.25, 1.35] as const,
+  /** Seconds before roaming guards answer a raid nobody has sounded the alarm for. */
+  radio: 8,
   recoverAfter: 9, downedInHeist: 70, regen: 2.2,
 };
 
@@ -42,14 +44,17 @@ export const RACK_SECONDS = [4, 6, 8, 11] as const;
 export const LOCKDOWN = { minOn: 5, rearm: 40, costPerSecond: 120 };
 
 export const HEIST = {
-  minLoot: 150_000, firstAfter: 540,
-  interval: [900, 420] as const,
+  minLoot: 150_000, firstAfter: 640,
+  /** Seconds between raids at no threat and at full threat. */
+  interval: [2100, 1050] as const,
+  /** A crew that got away with cash waits longer, and no tip-off brings a raid closer than `gap`. */
+  lieLow: 1.4, gap: 1400,
   reconLimit: 150, breachLimit: 300, prep: 16,
   jobSeconds: 7, cutRate: 5, crackRate: 2.4, crackAmateur: 0.4,
   /** Share of the usual wait before a crew foiled in recon tries again. */
   retry: 0.35,
   /** Fraction of the vault one person can carry. */
-  bagShare: 0.07, bagMin: 60_000,
+  bagShare: 0.04, bagMin: 30_000,
   /** A casino's first crew is testing the waters and carries less. */
   firstBag: 0.6,
   /** Share of the crew left when the rest run for it, and once their boss is down. */

@@ -21,6 +21,7 @@ export class SecuritySystem implements System {
     const ops = opsOf(game.state);
     ops.smoke ??= [];
     ops.lastStyle ??= null;
+    ops.lastRaidAt ??= null;
     if (ops.heist) { ops.heist.style ??= 'assault'; ops.heist.flank ??= null; ops.heist.intel ??= false; ops.heist.bossDown ??= false; }
     this.facility.init(game);
     game.bus.on('eventStarted', ({ event }) => {

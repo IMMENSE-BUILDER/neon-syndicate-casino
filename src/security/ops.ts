@@ -63,6 +63,8 @@ export interface SecurityOps {
   /** Smoke screens hanging over a checkpoint. */
   smoke: { at: Place; until: number }[];
   lastStyle: HeistStyle | null;
+  /** When the last raid ended, or null before the first. */
+  lastRaidAt: number | null;
   /** Time each downed intruder is taken away. */
   removeAt: Record<number, number>;
 }
@@ -73,5 +75,5 @@ declare module '../core/types' {
 
 export const opsOf = (s: GameState): SecurityOps => (s.security.ops ??= {
   watch: {}, score: {}, quietUntil: {}, guards: {}, escorts: [], fighters: {}, shutters: {}, cutting: null,
-  heist: null, nextHeistAt: -1, bags: [], generatorAt: {}, screened: [], tip: 0, smoke: [], lastStyle: null, removeAt: {},
+  heist: null, nextHeistAt: -1, bags: [], generatorAt: {}, screened: [], tip: 0, smoke: [], lastStyle: null, lastRaidAt: null, removeAt: {},
 });
