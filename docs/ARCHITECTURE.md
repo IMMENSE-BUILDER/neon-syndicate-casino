@@ -28,4 +28,4 @@ Reached with `game.system<T>(name)`:
 
 ## Debugging
 
-`window.__nsc` exposes `{ game, stage, rig, skip(seconds) }`. `?new` ignores the save and `?seed=7` fixes the seed.
+`window.__nsc` exposes `{ game, stage, rig, views, skip(seconds) }`. `?new` ignores the save and `?seed=7` fixes the seed.

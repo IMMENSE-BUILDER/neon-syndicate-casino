@@ -32,7 +32,7 @@ const coneMaterial = (): THREE.ShaderMaterial => new THREE.ShaderMaterial({
       } else {
         float streak = 0.86 + 0.14 * sin(vInfo.y * 150.8) * sin(vInfo.y * 62.8 + time * 0.6);
         float scan = smoothstep(0.03, 0.0, abs(fract(d - time * 0.22) - 0.5)) * 0.07;
-        a = (mix(0.5, 0.1, pow(d, 0.6)) + scan) * streak;
+        a = (mix(0.5, 0.1, pow(max(d, 0.0), 0.6)) + scan) * streak;
       }
       gl_FragColor = vec4(color * (1.0 + (1.0 - d) * 0.5 * (1.0 - vInfo.z)), a * gain);
     }`,
