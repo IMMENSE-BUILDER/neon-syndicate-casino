@@ -1,0 +1,43 @@
+import './style.css';
+import { createGame } from './createGame';
+import { starterState } from './core/starter';
+import { CameraRig } from './engine/cameraRig';
+import { floorHome, Input } from './engine/input';
+import { Stage } from './engine/stage';
+import type { FloorId } from './core/types';
+import { loadSave } from './meta';
+import { createSecurityViews } from './security';
+import { createUiViews } from './ui';
+import { createWorldViews } from './world';
+
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
+const state = (params.has('new') ? null : loadSave()) ?? starterState(seed);
+const game = createGame(state);
+const stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
+const rig = new CameraRig(stage.camera);
+const input = new Input(game, stage, rig);
+const ctx = { game, stage, rig, input, hud: document.querySelector<HTMLElement>('#hud')! };
+
+const home = (floor: FloorId): void => { rig.floor = floor; rig.lookAt(0, 0, floorHome(floor)); };
+game.bus.on('floorChanged', ({ floor }) => home(floor));
+game.bus.on('focus', ({ place }) => rig.lookAt(place.x, place.z, 14));
+home(game.ui.floor);
+rig.snap();
+
+const views = [...createWorldViews(ctx), ...createSecurityViews(ctx), ...createUiViews(ctx)];
+
+/** Test hook: jump simulated seconds without rendering. */
+const skip = (seconds: number): void => { for (let i = 0; i < seconds * 30; i++) game.step(1 / 30); };
+Object.assign(window, { __nsc: { game, stage, rig, skip } });
+
+let last = performance.now();
+stage.renderer.setAnimationLoop((now: number) => {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  input.update(dt);
+  game.advance(dt);
+  rig.update(dt);
+  for (const v of views) v.update(dt, dt * game.state.speed);
+  stage.render(dt);
+});
