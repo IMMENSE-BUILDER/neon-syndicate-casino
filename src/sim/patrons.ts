@@ -183,7 +183,7 @@ export class Patrons {
     const { crowd, whales } = this.demand();
     if (!this.started) {
       this.started = true;
-      if (ctx.now < 1 && ctx.state.patrons.length === 0 && crowd > 0) this.openDoors(Math.round(crowd * 0.8));
+      if (ctx.now < 2 && ctx.state.patrons.length === 0 && crowd > 0) this.openDoors(Math.round(crowd * 0.8));
     }
     let nWhale = 0;
     for (const p of ctx.patrons.values()) if (p.tier === 'whale') nWhale++;

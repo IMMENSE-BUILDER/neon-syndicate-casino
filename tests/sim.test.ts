@@ -87,6 +87,15 @@ describe('odds', () => {
 });
 
 describe('a full day', () => {
+  it('opens a new game with guests already on the floor, and only then', () => {
+    const { g } = make();
+    run(g, 2);
+    expect(g.state.patrons.length).toBeGreaterThan(15);
+    const later = make(7, (x) => { x.state.time = 500; }).g;
+    run(later, 2);
+    expect(later.state.patrons.length).toBeLessThan(5);
+  });
+
   it('leaves nobody stuck, double-seated or without a thought', () => {
     const { g } = make();
     const still = new Map<number, { x: number; z: number; floor: string; t: number }>();
