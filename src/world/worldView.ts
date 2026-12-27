@@ -38,7 +38,7 @@ export class WorldView implements View {
     const parts = new SharedParts(this.mats);
     this.furniture = {} as Record<FloorId, Furniture>;
     for (const f of FLOORS) {
-      this.furniture[f] = new Furniture(f, this.mats, parts);
+      this.furniture[f] = new Furniture(f, this.mats, parts, game.state);
       stage.floors[f].add(this.furniture[f].root);
       stage.floors[f].add(this.shells[f].root);
       this.fields[f] = new LightField(PLANS[f].w, PLANS[f].d);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CATALOG } from '../core/catalog';
 import { buildingCentre } from '../core/grid';
-import type { Building, BuildingKind, FloorId } from '../core/types';
+import type { Building, BuildingKind, FloorId, GameState, Patron } from '../core/types';
 import { reelTexture, region } from './atlas';
 import { Builder, surf } from './geo';
 import { Pool } from './instances';
@@ -173,7 +173,7 @@ export class Furniture {
   private q = new THREE.Quaternion();
   private p = new THREE.Vector3();
 
-  constructor(readonly floor: FloorId, private mats: Materials, shared: SharedParts) {
+  constructor(readonly floor: FloorId, private mats: Materials, shared: SharedParts, private state: GameState) {
     const ball = new Builder().sphere(surf('#ffffff', 0.15, 0, { emis: 0.25 }), 0.018, 0, 0, 0, 1, 10).build();
     this.reels = new Pool(shared.reel, shared.reelMat, 240);
     this.rotor = new Pool(shared.rotor, mats.furniture, 24);
@@ -295,16 +295,23 @@ export class Furniture {
     return this.m.compose(this.p.set(x, y, z), this.q, new THREE.Vector3(1, sy, 1)).premultiply(m);
   }
 
+  /** What each seat won or lost in the round now paying out. */
+  private nets(b: Building): number[] {
+    return roundNets(b, this.state.patrons, this.state.time);
+  }
+
   private drawReels(b: Building, m: THREE.Matrix4, powered: boolean): void {
     const r = b.round;
     const p = r.duration > 0 ? Math.min(1, r.t / r.duration) : 1;
+    const nets = r.phase === 'payout' && r.jackpot ? this.nets(b) : [];
+    const lucky = nets.length ? nets.indexOf(Math.max(...nets)) : -1;
     for (let i = 0; i < 4; i++) {
       const taken = b.seats[i] !== null;
       let mode = 0, prog = 1;
       if (!powered || !isLive(b)) mode = 4;
       else if (b.status === 'jammed') mode = 3;
       else if (r.phase === 'playing' && taken) { mode = 1; prog = p; }
-      else if (r.phase === 'payout' && taken) mode = r.jackpot && i === Math.floor(hash(r.seed) * 4) ? 2 : 1;
+      else if (r.phase === 'payout' && taken) mode = i === lucky ? 2 : 1;
       else if (r.phase === 'betting' && taken) mode = 1;
       this.reels.push(this.local(m, -1.5 + i, REEL.y, REEL.z, 0, REEL.tilt), prog, (r.seed % 1000) + i * 13.1, mode, i * 0.27 + (b.id % 10) * 0.1);
     }
@@ -332,11 +339,12 @@ export class Furniture {
     this.balls.push(this.local(m, WHEEL.x + Math.sin(a) * radius, WHEEL.y + 0.075 - drop * 0.045 + hop, WHEEL.z + Math.cos(a) * radius));
     this.seatStacks(b, m, (x, z) => [x, z > 0.5 ? 0.6 : z < -0.5 ? -0.42 : 0, x > 1.6 ? 1.52 : x]);
     if (r.phase === 'idle') return;
+    const nets = r.phase === 'payout' ? this.nets(b).filter((_, i) => b.seats[i] !== null) : [];
     const n = b.seats.filter((x) => x !== null).length * 4;
     const shown = r.phase === 'betting' ? Math.floor(n * p) : n;
     const clear = r.phase === 'payout' ? ease((p - 0.45) / 0.4) : 0;
     for (let i = 0; i < shown; i++) {
-      const win = hash(r.seed, i, 4) < 0.12;
+      const win = i % 4 === 0 && nets[i >> 2] > 0;
       const x = -0.36 + Math.floor(hash(r.seed, i, 1) * 12) * 0.15, z = -0.36 + Math.floor(hash(r.seed, i, 2) * 4) * 0.17;
       const k = win ? 0 : clear;
       if (k >= 1) continue;
@@ -392,21 +400,31 @@ export class Furniture {
         this.cards.push(this.local(m, x + (-0.66 - x) * gone, TABLE_Y + 0.012 + i * 0.0006 + Math.sin(t * Math.PI) * 0.07, z + (-0.3 - z) * gone, d.ry + (1 - t) * 3), 1, 0, 0, d.face);
       });
     }
+    const nets = r.phase === 'payout' ? this.nets(b) : [];
     seats.forEach((s, i) => {
       if (b.seats[i] === null) return;
       const placed = r.phase === 'betting' ? ease(p * 2.4 - i * 0.2) : 1;
       if (placed <= 0) return;
       const k = 0.58 - 0.09 * placed;
-      const won = hash(r.seed, i, 21) < 0.45;
+      const net = nets[i] ?? 0;
       const out = r.phase === 'payout' ? ease((p - 0.25) / 0.45) : 0;
       const size = 0.5 + hash(r.seed, i, 5) * 0.7 * b.level;
       let x = s.x * k, z = s.z * k;
-      if (won) { if (r.phase === 'payout') this.chip(m, x + 0.07, z, size * out + 0.1, r.seed + i + 1); }
-      else { x += (0 - x) * out; z += (-0.36 - z) * out; if (out >= 1) return; }
+      if (net > 0) { this.chip(m, x + 0.07, z, size * out + 0.1, r.seed + i + 1); }
+      else if (net < 0) { x += (0 - x) * out; z += (-0.36 - z) * out; if (out >= 1) return; }
       this.chip(m, x, z, size, r.seed + i);
     });
     if (b.kind === 'poker' && r.phase === 'playing') for (let i = 0; i < 2 + Math.floor(p * 6); i++) this.chip(m, -0.1 + hash(r.seed, i, 31) * 0.34, 0.14 + hash(r.seed, i, 32) * 0.16, 0.5 + hash(r.seed, i, 33), i);
   }
+}
+
+/** Net result per seat for the round in payout; 0 for empty seats and for anyone who sat down after it settled. */
+export function roundNets(b: Building, patrons: Patron[], now: number): number[] {
+  const settled = now - b.round.t - 0.1;
+  return b.seats.map((id) => {
+    const last = id === null ? undefined : patrons.find((p) => p.id === id)?.history.at(-1);
+    return last && last.game === b.kind && last.t >= settled ? last.net : 0;
+  });
 }
 
 /** Geometry and shaders shared by all floors. */
