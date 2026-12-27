@@ -1,5 +1,5 @@
 import type { System } from '../core/types';
-import type { ViewFactory } from '../engine/view';
+import { SecuritySystem } from './system';
 
-export const createSecuritySystems = (): System[] => [];
-export const createSecurityViews: ViewFactory = () => [];
+export { createSecurityViews } from './views';
+export const createSecuritySystems = (): System[] => [new SecuritySystem()];
