@@ -3,6 +3,7 @@ import { cellToWorld, CHECKPOINTS, LANDMARKS } from '../../core/floors';
 import { buildingCentre } from '../../core/grid';
 import type { GameEvents, Place } from '../../core/types';
 import type { View, ViewContext } from '../../engine/view';
+import { dist } from '../movement';
 import { opsOf } from '../ops';
 import { CAMERA_HEIGHT } from '../tuning';
 import { Particles } from './particles';
@@ -118,7 +119,7 @@ export class CombatFxView implements View {
     const floor = game.ui.floor;
     for (const i of game.state.intruders) {
       if (i.floor !== floor || i.pose !== 'repair' || i.disguised || i.hp <= 0) continue;
-      const gate = i.task.startsWith('cutting') ? CHECKPOINTS.find((c) => c.id === opsOf(game.state).cutting) : undefined;
+      const gate = i.task.startsWith('cutting') ? CHECKPOINTS.find((c) => (opsOf(game.state).cutting ?? []).includes(c.id) && dist(i, cellToWorld('B1', c.cells[0].cx, c.cells[0].cz)) < 7) : undefined;
       if (!gate && !i.task.startsWith('cracking')) continue;
       const near = (gate ?? (i.task.endsWith('vault') ? LANDMARKS.vaultDoor : null))?.cells
         .map((c) => cellToWorld('B1', c.cx, c.cz)).sort((a, b) => Math.hypot(a.x - i.x, a.z - i.z) - Math.hypot(b.x - i.x, b.z - i.z))[0];
@@ -130,6 +131,15 @@ export class CombatFxView implements View {
       this.sparks(x, 0.95, z, 4, 2.6, -dx * 0.6, -dz * 0.6);
       this.glow.add({ x, y: 0.95, z, size: rnd(0.12, 0.22), r: 3, g: 4, b: 6, life: 0.09 });
       if (Math.random() < 0.3) this.smoke.add({ x, y: 1, z, vy: 0.5, size: 0.12, grow: 0.35, r: 0.4, g: 0.4, b: 0.42, a: 0.25, life: 1.6 });
+    }
+    for (const { at, until } of opsOf(game.state).smoke) {
+      if (at.floor !== floor) continue;
+      const g = rnd(0.24, 0.34);
+      const left = until - game.state.time;
+      for (let k = 0; k < 2; k++) this.smoke.add({
+        x: at.x + rnd(-1.9, 1.9), y: rnd(0.15, 1.3), z: at.z + rnd(-1.9, 1.9), vx: rnd(-0.25, 0.25), vy: rnd(0.05, 0.25), vz: rnd(-0.25, 0.25),
+        size: rnd(0.5, 0.9), grow: 0.45, r: g, g, b: g * 1.04, a: 0.3 * Math.min(1, left / 4), life: rnd(1.8, 3), drag: 0.8,
+      });
     }
     for (const b of game.state.buildings) {
       if (b.kind !== 'camera' || b.floor !== floor || b.status !== 'sabotaged' || Math.random() > 0.05) continue;

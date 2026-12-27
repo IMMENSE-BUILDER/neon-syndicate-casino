@@ -45,7 +45,8 @@ export class StaffOps {
         if (m.floor === s.floor && Math.hypot(m.x - s.x, m.z - s.z) < 0.3) { mem.act = 'post'; mem.at = post.b.id; }
       }
       if (m.role === 'waitress') m.carrying = 0;
-      if (m.role === 'courier' && m.carrying > 0) this.toVault(m, mem);
+      if (m.scared) { mem.act = 'shelter'; mem.flight = m.scared === 'hiding' ? 'hiding' : 'startled'; mem.t = m.scared === 'hiding' ? 3 : 0.1; mem.at = null; }
+      else if (m.role === 'courier' && m.carrying > 0) this.toVault(m, mem);
     }
   }
 
@@ -62,6 +63,7 @@ export class StaffOps {
     if (m.role === 'courier' && m.carrying > 0) { ctx.state.economy.cageCash += m.carrying; m.carrying = 0; }
     this.drop(m);
     ctx.unclaim(m.id);
+    ctx.alarm.leaveHideout(m.id);
     ctx.sm.delete(m.id);
     ctx.staff.delete(m.id);
   }
@@ -152,6 +154,7 @@ export class StaffOps {
       this.relax(m, mem);
       mem.act = 'shelter';
       mem.flight = 'startled';
+      m.scared = 'running';
       mem.t = ctx.rng.range(0.1, 0.6);
       m.pose = m.carrying > 0 ? 'pushCart' : 'hit';
       m.task = 'Taking cover';
@@ -167,6 +170,7 @@ export class StaffOps {
       m.pose = cart ? 'pushCart' : 'run';
       if (!this.move(m, dt, cart ? 2.3 : RUN)) return true;
       mem.flight = 'hiding';
+      m.scared = 'hiding';
       mem.t = 3 + 3 * ctx.rng.next();
     }
     m.pose = cart ? 'pushCart' : 'sneak';
@@ -178,6 +182,8 @@ export class StaffOps {
       return true;
     }
     ctx.unclaim(m.id);
+    ctx.alarm.leaveHideout(m.id);
+    delete m.scared;
     this.relax(m, mem);
     m.task = 'Back to work';
     if (cart) this.toVault(m, mem);
@@ -187,6 +193,7 @@ export class StaffOps {
   private takeCover(m: Staff, mem: StaffMemory): void {
     const { ctx } = this;
     mem.flight = 'running';
+    m.scared = 'running';
     m.task = 'Running for cover';
     if (m.floor === 'B1' && !ctx.alarm.floorHazard('1F')) {
       const lift = SHAFTS.find((s) => s.id === 'service' && s.floor === '1F')!;
