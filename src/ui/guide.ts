@@ -54,13 +54,13 @@ export function createGuide(hud: Hud): Widget {
     if (lesson) { if (learned) hud.prefs.lessons.push(lesson.id); } else hud.prefs.guideDone = true;
     hud.savePrefs();
     // A lesson can interrupt the opening guide, which then picks up where it stopped.
-    const back = lesson && resume >= 0 ? resume : -1;
+    const back = lesson ? resume : null;
     lesson = null;
-    resume = -1;
+    resume = null;
     steps = STEPS;
-    if (back >= 0) go(back);
+    if (back) { go(back.at); marks = back.marks; }
   };
-  let resume = -1;
+  let resume: { at: number; marks: Marks } | null = null;
   const go = (n: number): void => {
     lit?.classList.remove('lit');
     lit = null;
@@ -80,12 +80,12 @@ export function createGuide(hud: Hud): Widget {
     setAttr(el, 'hidden', false);
   };
   const teach = (l: Lesson): void => {
-    if (at >= 0 && !lesson) resume = at;
+    if (at >= 0 && !lesson) resume = { at, marks };
     lesson = l;
     steps = l.steps;
     go(0);
   };
-  hud.startGuide = () => { lesson = null; resume = -1; steps = STEPS; go(0); };
+  hud.startGuide = () => { lesson = null; resume = null; steps = STEPS; go(0); };
   return {
     el,
     tick() {
