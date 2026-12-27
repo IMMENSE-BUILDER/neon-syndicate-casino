@@ -4,6 +4,7 @@ import { cellToWorld } from '../src/core/floors';
 import { Game } from '../src/core/game';
 import { spotToWorld } from '../src/core/grid';
 import { starterState } from '../src/core/starter';
+import { isIncome } from '../src/core/state';
 import type { GameState, LedgerKey, Patron, Place } from '../src/core/types';
 import type { SecuritySystem } from '../src/security/system';
 import { createSimSystems, type SimSystem } from '../src/sim';
@@ -251,8 +252,8 @@ describe('several days with security running', () => {
     const taken = sum('gaming') - sum('jackpots') + sum('bar') + sum('tips');
     expect(taken + sum('confiscation')).toBeCloseTo(spent, 0);
     const carried = g.state.intruders.reduce((a, x) => a + x.loot, 0);
-    const out = sum('comps') + sum('repairs') + sum('upkeep') + sum('theft');
-    expect(houseMoney(g) + carried - start).toBeCloseTo(taken + sum('confiscation') - out, 0);
+    const booked = (Object.keys(g.state.economy.today) as LedgerKey[]).reduce((a, k) => a + (isIncome(k) ? 1 : -1) * sum(k), 0);
+    expect(houseMoney(g) + carried - g.state.economy.loan - start).toBeCloseTo(booked, 0);
 
     run(g, 300, () => { g.state.security.ops!.nextHeistAt = Infinity; });
     if (g.state.security.heist.stage === 'none') {
