@@ -118,7 +118,7 @@ export class Economy {
       return c === 'amenities' && list.filter((x) => x.kind === b.kind).length > 1;
     });
     const order = { decor: 0, amenities: 1, games: 2, security: 3 };
-    return spare.sort((a, b) => order[CATALOG[a.kind].category] - order[CATALOG[b.kind].category] || this.game.resaleValue(b) - this.game.resaleValue(a))[0];
+    return spare.sort((a, b) => order[CATALOG[a.kind].category] - order[CATALOG[b.kind].category] || this.game.resaleValue(a) - this.game.resaleValue(b))[0];
   }
 
   takeLoan(amount: number): boolean {
