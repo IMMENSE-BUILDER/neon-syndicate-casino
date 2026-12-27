@@ -118,7 +118,6 @@ export function parseSave(json: string): GameState {
     const m = s.staff.find((x) => x.id === id);
     if (!m || m.role !== CATALOG[b.kind].crew[i].role || posted.has(m.id)) return null;
     posted.add(m.id);
-    m.postId = b.id;
     return m.id;
   });
 
