@@ -119,6 +119,19 @@ describe('crew styles', () => {
     expect(r.log.find((n) => n.title === 'Saboteur talked')?.body).toContain('storm drain');
   });
 
+  it('still learns the plan when the raid starts during the arrest', () => {
+    const r = rig(21);
+    r.sec.startHeist('vault', 'tunnel');
+    const { heist, ops } = r.game.state.security;
+    r.game.state.intruders[0].disguised = false;
+    expect(r.run(60, () => ops!.escorts.some((e) => e.phase === 'confront'))).toBe(true);
+    heist.t = 1_000;
+    r.run(0.1);
+    expect(heist.stage).toBe('breach');
+    expect(ops!.heist!.intel).toBe(false);
+    expect(r.run(10, () => ops!.heist?.intel ?? false)).toBe(true);
+  });
+
   it('breaks the crew sooner once the boss is down', () => {
     const r = rig(41, (s) => setGuards(s, 0));
     breach(r, 'assault');

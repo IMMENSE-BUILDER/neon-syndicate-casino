@@ -143,6 +143,10 @@ export class Heist {
     const free = crew.filter((i) => standing(i) && !ops.escorts.some((e) => e.targetId === i.id && e.phase !== 'approach'));
     for (const i of free) if (i.loot === 0) this.takeBag(game, i);
     this.recoverBags(game);
+    if (!plan.intel && ops.escorts.some((e) => e.targetType === 'intruder' && e.phase === 'walk')) {
+      plan.intel = true;
+      this.tell(game, 'Saboteur talked', plan.target === 'cage' ? 'The crew is after the cashier cage, through the front entrance.' : INTEL[plan.style], 'good');
+    }
     if (h.stage === 'recon') this.recon(game, plan, free, dt); else this.raid(game, plan, free, dt);
     ops.cutting = [...this.cutNow];
   }
@@ -166,10 +170,6 @@ export class Heist {
         if (s.security.lockdown && i.floor === 'B1') this.unmask(game, i, 'The lockdown sweep found someone who does not belong');
       }
       this.sabotage(game, plan, i, dt);
-    }
-    if (!plan.intel && opsOf(s).escorts.some((e) => e.targetType === 'intruder' && e.phase === 'walk')) {
-      plan.intel = true;
-      this.tell(game, 'Saboteur talked', plan.target === 'cage' ? 'The crew is after the cashier cage, through the front entrance.' : INTEL[plan.style], 'good');
     }
     const caught = free.length === 0;
     if (caught && !plan.powerCut && !plan.doorOpen) {
