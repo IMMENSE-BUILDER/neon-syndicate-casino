@@ -190,7 +190,7 @@ export class Rounds {
     const results: { p: Patron; bet: number; net: number; jackpot: boolean }[] = [];
     if (game === 'poker') {
       if (live.length >= 2) {
-        const stake = Math.min(...live.map((p) => Math.min(ctx.pm.get(p.id)!.bet, Math.floor(p.bankroll))));
+        const stake = ctx.pm.get(live[0].id)!.bet;
         const weights = live.map((p) => {
           const m = ctx.pm.get(p.id)!;
           return p.tier === 'cheater' && m.hot > 0 ? 2.4 : 0.8 + 0.4 * trait(p.look, 9);

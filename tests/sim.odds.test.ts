@@ -78,3 +78,20 @@ describe('poker table', () => {
     expect(hands).toBeGreaterThan(0);
   });
 });
+
+describe('drinks at the table', () => {
+  it('cannot be paid for with chips already bet', () => {
+    const { g, sim } = make(7);
+    const p = sim.patrons.spawn('regular');
+    const m = sim.ctx.pm.get(p.id)!;
+    p.bankroll = 1_000;
+    m.bet = 1_000;
+    sim.patrons.serve(p, false, undefined, undefined);
+    sim.patrons.serve(p, true, undefined, undefined);
+    expect(p.bankroll).toBe(1_000);
+    m.bet = 0;
+    sim.patrons.serve(p, false, undefined, undefined);
+    expect(p.bankroll).toBeLessThan(1_000);
+    expect(g.state.economy.today.bar).toBe(1_000 - p.bankroll);
+  });
+});
