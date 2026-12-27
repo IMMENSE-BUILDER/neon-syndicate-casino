@@ -2,7 +2,7 @@ import { CATALOG, isGame, STAFF } from '../core/catalog';
 import { cellAt, PLANS, WINGS, worldToCell } from '../core/floors';
 import { placementError } from '../core/grid';
 import { DAY_END, DAY_START, emptyState, isIncome, SAVE_VERSION, staffSpawn } from '../core/state';
-import { FLOORS, type Building, type GameState, type LedgerKey, type ScheduledEvent, type Staff } from '../core/types';
+import { FLOORS, type Building, type FloorId, type GameState, type LedgerKey, type ScheduledEvent, type Staff } from '../core/types';
 import type {} from '../security/ops';
 import { MILESTONES } from './milestones';
 
@@ -142,8 +142,10 @@ export function parseSave(json: string): GameState {
   const up = obj(q.vaultUpgrades, 'vault upgrades');
   const lv = (k: string): 0 | 1 | 2 | 3 => one(up[k], [0, 1, 2, 3] as const, `upgrade ${k}`);
   const maxHp = num(obj(q.vaultDoor, 'vault door').maxHp, 'door hp', 1, 1e6);
+  // A generator restart in progress is not saved, so its floors load with power back.
+  const lit = (f: FloorId): boolean => bool(power[f], 'power') || lv('generator') > 0;
   Object.assign(s.security, {
-    power: { B1: bool(power.B1, 'power'), '1F': bool(power['1F'], 'power'), '2F': bool(power['2F'], 'power') },
+    power: { B1: lit('B1'), '1F': lit('1F'), '2F': lit('2F') },
     vaultDoor: { hp: maxHp, maxHp, open: 0 },
     heat: num(q.heat, 'heat', 0, 1), confiscated: num(q.confiscated, 'confiscated', 0),
     vaultUpgrades: { blastDoors: lv('blastDoors'), lasers: lv('lasers'), generator: lv('generator'), racks: lv('racks') },
