@@ -3,7 +3,7 @@ import { CATALOG } from '../src/core/catalog';
 import { Game } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { starterState } from '../src/core/starter';
-import type { GameKind, LedgerKey, Patron, StaffRole } from '../src/core/types';
+import type { Building, GameKind, LedgerKey, Patron, StaffRole } from '../src/core/types';
 import { createSimSystems, SimSystem } from '../src/sim';
 import { playHand, pokerPot, streakSuspicion } from '../src/sim/odds';
 
@@ -195,6 +195,19 @@ describe('economy', () => {
 });
 
 describe('releases', () => {
+  it('voids the hand when its dealer is fired', () => {
+    const { g } = make();
+    run(g, 100);
+    const table = (): Building | undefined => g.state.buildings.find((b) => b.kind === 'blackjack' && b.round.phase === 'playing');
+    while (!table()) g.step(STEP);
+    const b = table()!;
+    const wagered = b.stats.wagered;
+    g.fire(b.crew[0]!);
+    g.step(STEP);
+    expect(b.round.phase).toBe('idle');
+    expect(b.stats.wagered).toBe(wagered);
+  });
+
   it('frees seats and crew when a busy building is sold', () => {
     const { g } = make();
     run(g, 200);

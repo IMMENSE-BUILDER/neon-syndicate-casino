@@ -69,7 +69,7 @@ export class Rounds {
 
   private step(b: Building, dt: number): void {
     const r = b.round;
-    if (r.phase !== 'idle' && (b.status !== 'ok' || !this.ctx.powered(b.floor))) { this.abort(b); return; }
+    if ((r.phase === 'betting' || r.phase === 'playing') && !this.ctx.running(b)) { this.abort(b); return; }
     r.t += dt;
     if (r.phase === 'idle') {
       if (r.t < 0.4) return;
