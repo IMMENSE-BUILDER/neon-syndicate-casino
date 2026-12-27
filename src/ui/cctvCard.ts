@@ -73,7 +73,7 @@ export function createCctvCard(hud: Hud): Widget {
       setText(streak.dd, streakAt.has(a.id) ? percent(streakAt.get(a.id)!) : p ? percent(winRate(p)) : 'Unknown');
       const place = p ?? (game.building(a.buildingId) ? buildingCentre(game.building(a.buildingId)!) : null);
       const level = a.confidence > 0.75 ? 'High' : a.confidence > 0.45 ? 'Medium' : 'Low';
-      setText(risk.dd, `${level}${place ? ` (sector ${sector(place)})` : ''}`);
+      setText(risk.dd, `${level}, ${percent(a.confidence)} sure${place ? ` (${sector(place)})` : ''}`);
       setText(who.dd, p ? `${p.name}${p.seat !== null ? ` (seat ${p.seat + 1})` : ''}` : 'Left the building');
       setText(sendText, { open: 'Eject & confiscate', dispatched: 'Guards on the way', resolved: 'Target ejected', dismissed: 'Alert dismissed', escaped: 'Target got away' }[a.status]);
       setBlocked(send, a.status !== 'open' ? 'This alert is already handled' : !p ? 'The guest has left' : null);

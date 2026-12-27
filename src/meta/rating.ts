@@ -11,8 +11,8 @@ const LEVEL_PRESTIGE = [0, 1, 1.6, 2.4];
 const PRESTIGE_GOAL = 410;
 const VARIETY: BuildingKind[] = ['slots', 'blackjack', 'roulette', 'poker', 'baccarat', 'bar', 'lounge', 'fountain', 'statue', 'chandelier', 'palm', 'neonSign'];
 /** Weighted scores that earn one star and five stars, so perfection is not required. */
-const NO_MARKS = 0.5;
-const FULL_MARKS = 0.92;
+const NO_MARKS = 0.54;
+const FULL_MARKS = 0.88;
 const CAMERA_REACH = 9;
 
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));

@@ -7,7 +7,9 @@ import { MILESTONES } from '../src/meta/milestones';
 import { rate } from '../src/meta/rating';
 import { parseSave, REJECTED_KEY, SAVE_KEY, snapshot } from '../src/meta/save';
 import { make as makeSim } from './fixtures/sim';
-import type { EventKind, Intruder, Patron } from '../src/core/types';
+import { createGame } from '../src/createGame';
+import { opsOf } from '../src/security/ops';
+import type { EventKind, GameState, Intruder, Patron } from '../src/core/types';
 
 const make = (): Game => new Game(starterState(7)).use(...createMetaSystems());
 const run = (g: Game, seconds: number): void => { for (let i = 0; i < seconds * 30; i++) g.step(1 / 30); };
@@ -202,6 +204,33 @@ describe('saves', () => {
     expect(back.economy.vault).toBe(s.economy.vault + 7_000);
     expect(back.staff.find((m) => m.id === auto.id)!.postId).toBeNull();
     expect(back.security.power.B1).toBe(true);
+  });
+
+  it('keeps the raid timers, and cancels a running raid without starting another', () => {
+    const s = starterState(7);
+    s.time = 5_000;
+    Object.assign(opsOf(s), { nextHeistAt: 5_400, lastRaidAt: 4_200, tip: 3 });
+    const reload = (): GameState => parseSave(JSON.stringify(snapshot(s)));
+    expect(reload().security.ops).toMatchObject({ nextHeistAt: 5_400, lastRaidAt: 4_200, tip: 0 });
+
+    s.security.heist.stage = 'breach';
+    opsOf(s).nextHeistAt = 4_900;
+    const back = reload();
+    expect(back.security.heist.stage).toBe('none');
+    expect(back.security.ops).toMatchObject({ nextHeistAt: -1, lastRaidAt: 5_000 });
+    const g = createGame(back);
+    run(g, 5);
+    expect(g.state.security.heist.stage).toBe('none');
+    expect(g.state.security.ops!.nextHeistAt).toBeGreaterThan(5_300);
+  });
+
+  it('loads a save made before raid timers were kept', () => {
+    const old = JSON.parse(JSON.stringify(snapshot(starterState(7))));
+    delete old.security.ops;
+    const g = createGame(parseSave(JSON.stringify(old)));
+    expect(g.state.security.ops).toMatchObject({ nextHeistAt: -1, lastRaidAt: null });
+    run(g, 5);
+    expect(g.state.security.ops!.nextHeistAt).toBeGreaterThan(g.state.time);
   });
 
   it('stops saving once another tab has saved, and counts only real cheats', () => {

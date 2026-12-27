@@ -203,12 +203,12 @@ const steel = (): Tile => {
   return make(1, (_x, _y, i) => { const wear = step(0.55, 0.72, c[i]); const k = 188 + g[i] * 34 - wear * 34 - step(0.66, 0.74, s[i]) * 26; return { c: [k, k * 1.005, k * 1.01], r: 0.75 + wear * 0.6 + g[i] * 0.3, h: g[i] * 0.15 - wear * 0.05 }; });
 };
 
-/** The page always has a normal canvas; only workers depend on OffscreenCanvas, which older browsers lack. */
+/** Older Safari has no 2D OffscreenCanvas, so the main thread uses a normal canvas. */
 function canvas2d(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
   if (typeof document === 'undefined') return new OffscreenCanvas(S, S).getContext('2d', { willReadFrequently: true })!;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = S;
-  return canvas.getContext('2d', { willReadFrequently: true })!;
+  const el = document.createElement('canvas');
+  el.width = el.height = S;
+  return el.getContext('2d', { willReadFrequently: true })!;
 }
 
 /** Damask motif drawn with curves, then given pile and relief from its own luminance. */

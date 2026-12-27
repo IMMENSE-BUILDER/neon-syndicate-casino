@@ -3,7 +3,7 @@ import { cellAt, PLANS, WINGS, worldToCell } from '../core/floors';
 import { placementError } from '../core/grid';
 import { DAY_END, DAY_START, emptyState, isIncome, SAVE_VERSION, staffSpawn } from '../core/state';
 import { FLOORS, type Building, type FloorId, type GameState, type LedgerKey, type ScheduledEvent, type Staff } from '../core/types';
-import type {} from '../security/ops';
+import { opsOf, type SecurityOps } from '../security/ops';
 import { savedGuestBook, type GuestRecord } from '../sim/guests';
 import { MILESTONES } from './milestones';
 
@@ -18,6 +18,9 @@ export function snapshot(s: GameState): GameState {
   const carried = s.staff.reduce((n, m) => n + (m.role === 'courier' ? m.carrying : 0), 0);
   const ops = s.security.ops;
   const looted = s.intruders.reduce((n, i) => n + i.loot, 0) + (ops?.bags.reduce((n, b) => n + b.amount, 0) ?? 0);
+  // Reloading cancels a running raid, so its due time must not carry over and start another at once.
+  const raid = s.security.heist.stage !== 'none';
+  const timers = { nextHeistAt: raid ? -1 : ops?.nextHeistAt ?? -1, lastRaidAt: raid ? s.time : ops?.lastRaidAt ?? null } as SecurityOps;
   const fromCage = ops?.heist?.target === 'cage';
   return {
     ...s,
@@ -29,7 +32,7 @@ export function snapshot(s: GameState): GameState {
     staff: s.staff.map((m) => ({ ...m, path: [], targetId: null, carrying: 0, hp: 100, pose: 'idle', task: 'Reporting for duty' })),
     economy: { ...s.economy, cageCash: s.economy.cageCash + carried + (fromCage ? looted : 0), vault: s.economy.vault + (fromCage ? 0 : looted) },
     security: {
-      ...s.security, ops: undefined, alerts: [], lockdown: false, lockdownCooldown: 0, rally: null,
+      ...s.security, ops: timers, alerts: [], lockdown: false, lockdownCooldown: 0, rally: null,
       vaultDoor: { hp: s.security.vaultDoor.maxHp, maxHp: s.security.vaultDoor.maxHp, open: 0 },
       heist: { stage: 'none', crewId: s.security.heist.crewId, t: 0, stolen: 0, threat: s.security.heist.threat },
     },
@@ -164,6 +167,11 @@ export function parseSave(json: string): GameState {
   const h = obj(q.heist, 'heist');
   s.security.heist.threat = num(h.threat, 'threat');
   s.security.heist.crewId = num(h.crewId, 'crew id');
+
+  if (q.ops !== undefined) {
+    const o = obj(q.ops, 'security timers');
+    Object.assign(opsOf(s), { nextHeistAt: num(o.nextHeistAt, 'next raid', -1), lastRaidAt: o.lastRaidAt === null ? null : num(o.lastRaidAt, 'last raid', 0) });
+  }
 
   s.events = list(r.events, 'events', 50).map((v): ScheduledEvent => {
     const x = obj(v, 'event');
