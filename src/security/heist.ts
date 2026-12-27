@@ -228,7 +228,7 @@ export class Heist {
   /** Recon is over: announce the raid and give the player time to react. */
   private mount(game: Game, plan: HeistOps, free: Intruder[]): void {
     const late = plan.target === 'vault' && !plan.doorOpen;
-    if (late || plan.style === 'tunnel') plan.entry = cell(LANDMARKS.stormDrain);
+    if ((late && !plan.flank) || plan.style === 'tunnel') plan.entry = cell(LANDMARKS.stormDrain);
     plan.prep = HEIST.prep + (late ? 14 : 0);
     for (const i of free) { i.job = 'gunman'; i.disguised = false; i.task = 'raid'; stop(i); }
     plan.crewSize = plan.waves.length + free.length;

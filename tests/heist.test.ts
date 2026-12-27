@@ -27,6 +27,16 @@ describe('crew styles', () => {
     expect(r.game.state.security.heist.stolen).toBeGreaterThan(0);
   }, 20_000);
 
+  it('keeps a pincer on both sides when the service door was not bypassed', () => {
+    const r = rig(41, (s) => setGuards(s, 0));
+    r.sec.startHeist('vault', 'pincer');
+    const plan = r.game.state.security.ops!.heist!;
+    r.run(200, () => { for (const i of r.game.state.intruders) if (i.task === 'door') i.task = 'hiding'; return r.game.state.security.heist.stage === 'breach'; });
+    expect(plan.doorOpen).toBe(false);
+    expect(plan.entry.x).toBeGreaterThan(0);
+    expect(plan.flank!.x).toBeLessThan(0);
+  });
+
   it('digs in from the west with a tunnel', () => {
     const r = rig(41, (s) => setGuards(s, 0));
     breach(r, 'tunnel');
