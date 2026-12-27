@@ -21,6 +21,8 @@ export const GUARD = {
   walk: 1.45, run: 3.5, reach: 1.25, confront: 1.8,
   /** Guards within a post's aura react and move faster and heal quicker. */
   postSpeed: [1.15, 1.25, 1.35] as const,
+  /** Seconds before roaming guards answer a raid nobody has sounded the alarm for. */
+  radio: 8,
   recoverAfter: 9, downedInHeist: 70, regen: 2.2,
 };
 
@@ -33,7 +35,7 @@ export const DETECTOR_CHANCE = [0.35, 0.6, 0.85] as const;
 /** All indexed by vault upgrade level. */
 export const SHUTTER_HP = [60, 140, 250, 400] as const;
 export const VAULT_DOOR_HP = [100, 180, 300, 480] as const;
-export const LASER_DPS = [0, 10, 16, 23] as const;
+export const LASER_DPS = [0, 9, 13, 18] as const;
 export const LASER_SLOW = [1, 0.6, 0.48, 0.38] as const;
 export const GENERATOR_DELAY = [Infinity, 26, 12, 4] as const;
 export const RACK_SHARE = [1, 0.85, 0.7, 0.52] as const;
@@ -42,17 +44,32 @@ export const RACK_SECONDS = [4, 6, 8, 11] as const;
 export const LOCKDOWN = { minOn: 5, rearm: 40, costPerSecond: 120 };
 
 export const HEIST = {
-  minLoot: 150_000, firstAfter: 540,
-  interval: [900, 420] as const,
+  minLoot: 150_000, firstAfter: 640,
+  /** Seconds between raids at no threat and at full threat. */
+  interval: [2100, 1050] as const,
+  /** A crew that got away with cash waits longer, and no tip-off brings a raid closer than `gap`. */
+  lieLow: 1.4, gap: 1400,
   reconLimit: 150, breachLimit: 300, prep: 16,
   jobSeconds: 7, cutRate: 5, crackRate: 2.4, crackAmateur: 0.4,
   /** Share of the usual wait before a crew foiled in recon tries again. */
   retry: 0.35,
   /** Fraction of the vault one person can carry. */
-  bagShare: 0.07, bagMin: 60_000,
+  bagShare: 0.04, bagMin: 30_000,
+  /** A casino's first crew is testing the waters and carries less. */
+  firstBag: 0.6,
+  /** Share of the crew left when the rest run for it, and once their boss is down. */
+  morale: 0.25, moraleNoBoss: 0.45,
 };
 
-export const COMBAT = { range: 11, damage: [13, 23] as const, coverFactor: 0.5 };
+/** Threat a crew needs before it tries each style. */
+export const STYLES = { assault: 0, tunnel: 0, smoke: 0.1, charges: 0.15, pincer: 0.3 } as const;
+export const SMOKE = { seconds: 22, radius: 2.6, aim: 0.5 };
+/** Shaped charge: seconds to set, shutter damage, and the blast behind the door. */
+export const CHARGE = { fuse: 2.6, damage: 55, radius: 3, hurt: 26 };
+/** Guards holding a rally point shoot straighter and take less harm. */
+export const RALLY = { radius: 4.5, aim: 1.1, harm: 0.88 };
+
+export const COMBAT = { guardAim: 0.32, crewAim: 0.59, bossAim: 0.71, bossAura: 1.12, range: 11, damage: [13, 23] as const, coverFactor: 0.5 };
 
 /** Ballistic barricades that rise out of the B1 floor while locked down. */
 export const BARRICADES: { cells: Cell[]; axis: 'x' | 'z' }[] = [
