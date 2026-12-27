@@ -48,10 +48,10 @@ export function createGuide(hud: Hud): Widget {
   const skip = h('button', { type: 'button', class: 'mini', onclick: () => go(steps.length) }, 'Skip guide');
   const el = h('section', { class: 'side-panel guide', 'aria-label': 'Guide', 'aria-live': 'polite', hidden: true }, h('div', { class: 'split' }, h('span', {}, icon('star', 13), title), count), text, h('div', { class: 'split' }, skip, next));
 
-  const finish = (): void => {
+  const finish = (learned = true): void => {
     at = -1;
     setAttr(el, 'hidden', true);
-    if (lesson) hud.prefs.lessons.push(lesson.id); else hud.prefs.guideDone = true;
+    if (lesson) { if (learned) hud.prefs.lessons.push(lesson.id); } else hud.prefs.guideDone = true;
     hud.savePrefs();
     // A lesson can interrupt the opening guide, which then picks up where it stopped.
     const back = lesson && resume >= 0 ? resume : -1;
@@ -91,7 +91,11 @@ export function createGuide(hud: Hud): Widget {
     tick() {
       const due = LESSONS.find((l) => !hud.prefs.lessons.includes(l.id) && l.when(hud));
       if (due && due !== lesson && (!lesson || due.id === 'raid')) teach(due);
-      if (lesson?.over(hud)) { go(steps.length); return; }
+      if (lesson?.over(hud)) {
+        lit?.classList.remove('lit');
+        finish(at === steps.length - 1);
+        return;
+      }
       if (at >= 0 && steps[at].done?.(hud, marks)) go(at + 1);
     },
   };
