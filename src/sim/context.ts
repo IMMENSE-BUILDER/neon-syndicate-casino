@@ -243,7 +243,7 @@ export class SimContext {
 
   /**
    * Send about 30% of takings to the cages for the courier. Losses are carried
-   * forward so banknotes only leave the bankroll out of real winnings.
+   * forward up to $60,000, so one whale's lucky night does not idle the courier for days.
    */
   bank(net: number): void {
     const e = this.state.economy;
