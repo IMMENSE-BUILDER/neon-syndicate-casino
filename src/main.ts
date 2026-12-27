@@ -29,11 +29,11 @@ const views = [...createWorldViews(ctx), ...createSecurityViews(ctx), ...createU
 
 /** Test hook: jump simulated seconds without rendering. */
 const skip = (seconds: number): void => { for (let i = 0; i < seconds * 30; i++) game.step(1 / 30); };
-Object.assign(window, { __nsc: { game, stage, rig, skip } });
+Object.assign(window, { __nsc: { game, stage, rig, skip, views } });
 
 let last = performance.now();
 stage.renderer.setAnimationLoop((now: number) => {
-  const dt = Math.min((now - last) / 1000, 0.1);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.1));
   last = now;
   input.update(dt);
   game.advance(dt);
