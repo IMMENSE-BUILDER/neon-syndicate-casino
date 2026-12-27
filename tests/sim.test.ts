@@ -252,6 +252,20 @@ describe('releases', () => {
 });
 
 describe('loading a save', () => {
+  it('still sends guests bound for the cage home', () => {
+    const { g } = make();
+    const bound = (x: Game): Patron[] => x.state.patrons.filter((p) => (p.state === 'walking' || p.state === 'queueing') && x.building(p.targetId)?.kind === 'cashier');
+    run(g, 300);
+    while (bound(g).length < 2) g.step(STEP);
+    const copy = new Game(JSON.parse(JSON.stringify(g.state)));
+    const guests = bound(copy);
+    const hands = guests.map((p) => p.hands);
+    copy.use(...createSimSystems());
+    run(copy, 60);
+    expect(guests.map((p) => p.hands)).toEqual(hands);
+    for (const p of guests) expect(p.state === 'leaving' || p.state === 'gone' || p.state === 'cashing' || copy.building(p.targetId)?.kind === 'cashier', p.state).toBe(true);
+  });
+
   it('picks up mid-evening without losing seats or money', () => {
     const { g } = make();
     run(g, 300);

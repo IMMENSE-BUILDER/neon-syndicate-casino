@@ -47,6 +47,7 @@ export class Patrons {
       if (seated) b.seats[p.seat!] = null;
       p.seat = null;
       p.targetId = null;
+      if (b?.kind === 'cashier') m.reason = 'tired';
       if (p.state === 'leaving') { m.reason = 'tired'; m.cashedOut = true; }
       this.think(p, 0.5 + ctx.rng.next() * 2);
     }
