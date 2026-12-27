@@ -132,6 +132,15 @@ export class CombatFxView implements View {
       this.glow.add({ x, y: 0.95, z, size: rnd(0.12, 0.22), r: 3, g: 4, b: 6, life: 0.09 });
       if (Math.random() < 0.3) this.smoke.add({ x, y: 1, z, vy: 0.5, size: 0.12, grow: 0.35, r: 0.4, g: 0.4, b: 0.42, a: 0.25, life: 1.6 });
     }
+    for (const { at, until } of opsOf(game.state).smoke) {
+      if (at.floor !== floor) continue;
+      const g = rnd(0.42, 0.56);
+      const left = until - game.state.time;
+      for (let k = 0; k < 2; k++) this.smoke.add({
+        x: at.x + rnd(-1.9, 1.9), y: rnd(0.15, 1.3), z: at.z + rnd(-1.9, 1.9), vx: rnd(-0.25, 0.25), vy: rnd(0.05, 0.25), vz: rnd(-0.25, 0.25),
+        size: rnd(0.5, 0.9), grow: 0.45, r: g, g, b: g * 1.04, a: 0.3 * Math.min(1, left / 4), life: rnd(1.8, 3), drag: 0.8,
+      });
+    }
     for (const b of game.state.buildings) {
       if (b.kind !== 'camera' || b.floor !== floor || b.status !== 'sabotaged' || Math.random() > 0.05) continue;
       const c = buildingCentre(b);
