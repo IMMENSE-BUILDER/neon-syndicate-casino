@@ -33,6 +33,9 @@ export interface HeistOps {
   lock: number;
   crewSize: number;
   startStake: number;
+  /** Operating cash a cage crew may take, and how much of it is out of the drawers now. */
+  drawers: number;
+  drawn: number;
   /** Seconds each person has spent on their current job. */
   work: Record<number, number>;
 }

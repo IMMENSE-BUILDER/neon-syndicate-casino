@@ -22,6 +22,7 @@ export function snapshot(s: GameState): GameState {
   const raid = s.security.heist.stage !== 'none';
   const timers = { nextHeistAt: raid ? -1 : ops?.nextHeistAt ?? -1, lastRaidAt: raid ? s.time : ops?.lastRaidAt ?? null } as SecurityOps;
   const fromCage = ops?.heist?.target === 'cage';
+  const toDrawers = fromCage ? Math.min(looted, ops.heist!.drawn) : 0;
   return {
     ...s,
     speed: s.speed || 1,
@@ -30,7 +31,7 @@ export function snapshot(s: GameState): GameState {
     intruders: [],
     buildings: s.buildings.map((b) => ({ ...b, seats: b.seats.map(() => null), round: { phase: 'idle', t: 0, duration: 0, seed: 0, jackpot: false } })),
     staff: s.staff.map((m) => ({ ...m, path: [], targetId: null, carrying: 0, hp: 100, pose: 'idle', task: 'Reporting for duty' })),
-    economy: { ...s.economy, cageCash: s.economy.cageCash + carried + (fromCage ? looted : 0), vault: s.economy.vault + (fromCage ? 0 : looted) },
+    economy: { ...s.economy, cash: s.economy.cash + toDrawers, cageCash: s.economy.cageCash + carried + (fromCage ? looted - toDrawers : 0), vault: s.economy.vault + (fromCage ? 0 : looted) },
     security: {
       ...s.security, ops: timers, alerts: [], lockdown: false, lockdownCooldown: 0, rally: null,
       vaultDoor: { hp: s.security.vaultDoor.maxHp, maxHp: s.security.vaultDoor.maxHp, open: 0 },

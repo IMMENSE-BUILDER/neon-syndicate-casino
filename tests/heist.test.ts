@@ -3,7 +3,8 @@ import { createGame } from '../src/createGame';
 import { cellToWorld } from '../src/core/floors';
 import { starterState } from '../src/core/starter';
 import type { GameEvents, GameState, Intruder } from '../src/core/types';
-import { shootOnTheRun, stance, type Combatant } from '../src/security/combat';
+import { snapshot } from '../src/meta/save';
+import { hurt, shootOnTheRun, stance, type Combatant } from '../src/security/combat';
 import type { HeistStyle } from '../src/security/ops';
 import type { SecuritySystem } from '../src/security/system';
 import { STYLES } from '../src/security/tuning';
@@ -189,6 +190,51 @@ describe('cage raids', () => {
     expect(e.vault).toBe(vault);
     expect(e.cash + e.cageCash).toBeCloseTo(before - stolen - spent, 0);
   }, 20_000);
+
+  it('never take more than a quarter of the operating cash', () => {
+    const r = rig(41, (s) => { setGuards(s, 0); s.economy.cageCash = 0; s.security.heist.threat = 1; s.totals.heistsLost = 1; });
+    r.sec.startHeist('cage');
+    const limit = r.game.state.economy.cash * 0.25;
+    r.game.state.security.ops!.heist!.waves.push(...Array(8).fill('gunman'));
+    expect(r.run(900, () => r.game.state.security.heist.stage === 'none')).toBe(true);
+    const { stolen } = r.game.state.security.heist;
+    expect(stolen).toBeGreaterThan(limit * 0.9);
+    expect(stolen).toBeLessThanOrEqual(limit);
+  }, 20_000);
+
+  it('return recovered operating cash to the operating account, also through a save', () => {
+    const r = rig(41, (s) => { setGuards(s, 0); s.economy.cageCash = 5_000; });
+    const { economy: e, security } = r.game.state;
+    let spent = 0;
+    const { charge } = r.game;
+    r.game.charge = (key, n) => { spent += n; charge.call(r.game, key, n); };
+    const { cash } = e;
+    r.sec.startHeist('cage');
+    expect(r.run(700, () => raiders(r).some((i) => i.loot > 5_000))).toBe(true);
+    expect(e.cash).toBeLessThan(cash - spent);
+    const paid = cash - spent;
+    const saved = (): void => {
+      const back = snapshot(r.game.state).economy;
+      expect(back.cash).toBeCloseTo(paid, 0);
+      expect(back.cageCash).toBeCloseTo(5_000, 0);
+      expect(back.vault).toBe(e.vault);
+    };
+    saved();
+    for (const i of raiders(r)) hurt(r.game, i, 1e6);
+    saved();
+    security.ops!.heist!.waves = [];
+    expect(r.run(60, () => security.heist.stage === 'none')).toBe(true);
+    expect(security.heist.stolen).toBe(0);
+    expect(e.cash).toBeCloseTo(cash - spent, 0);
+    expect(e.cageCash).toBeCloseTo(5_000, 0);
+  }, 20_000);
+
+  it('go ahead on schedule when only the drawers are worth robbing', () => {
+    const r = rig(41, (s) => { s.economy.vault = 0; s.economy.cageCash = 0; });
+    r.game.state.security.ops!.nextHeistAt = 0;
+    r.run(1);
+    expect(r.game.state.security.ops!.heist?.target).toBe('cage');
+  });
 
   it('come up now and then, but never first', () => {
     const count = (first: boolean): number => Array.from({ length: 40 }, (_, seed) => {
