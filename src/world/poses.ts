@@ -22,6 +22,7 @@ export interface PoseInput {
   /** 0..1, livelier gestures at higher values. */
   energy: number;
   armed: boolean;
+  pistol: boolean;
 }
 
 const LEAN = 6;
@@ -159,6 +160,13 @@ export function solvePose(o: PoseVec, i: PoseInput): void {
     case 'sneak': o[1] -= 0.17; add(o, Bone.thighL, -0.5); add(o, Bone.thighR, -0.5); add(o, Bone.shinL, 0.82); add(o, Bone.shinR, 0.82); add(o, Bone.footL, -0.3); add(o, Bone.footR, -0.3); add(o, Bone.spine, 0.34); add(o, Bone.head, -0.3, Math.sin(t * 1.1) * 0.5); arm(o, 'L', -0.55, 0.12, -1.2); arm(o, 'R', -0.45, 0.12, -1.25); break;
     case 'aim': case 'fire': {
       const kick = pose === 'fire' ? Math.max(0, Math.sin(t * 38)) * 0.07 : 0;
+      if (i.pistol) {
+        // Square stance, both hands out on the grip at eye line.
+        o[1] -= 0.05; add(o, Bone.thighL, -0.2); add(o, Bone.shinL, 0.26); add(o, Bone.thighR, 0.08); add(o, Bone.shinR, 0.16);
+        set(o, Bone.spine, 0.1 - kick * 0.5); set(o, Bone.head, 0.06);
+        arm(o, 'R', -1.4 - kick, -0.05, -0.12 - kick, -0.3); arm(o, 'L', -1.36 - kick, -0.05, -0.2 - kick, -0.42);
+        break;
+      }
       o[1] -= 0.05; add(o, Bone.thighL, -0.16); add(o, Bone.shinL, 0.24); add(o, Bone.shinR, 0.18); add(o, Bone.pelvis, 0, -0.42); add(o, Bone.head, 0.1, 0.34, 0.06);
       set(o, Bone.spine, 0.1 - kick, 0.05); arm(o, 'R', -1.0 + kick, 0.32, -1.25 - kick, 0.12); arm(o, 'L', -1.3 + kick, -0.18, -0.5, -0.3);
       break;

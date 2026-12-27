@@ -25,7 +25,7 @@ const rig = new CameraRig(stage.camera);
 const input = new Input(game, stage, rig);
 const ctx = { game, stage, rig, input, hud: document.querySelector<HTMLElement>('#hud')! };
 
-const home = (floor: FloorId): void => { rig.floor = floor; rig.lookAt(0, 0, floorHome(floor)); };
+const home = (floor: FloorId): void => { const v = floorHome(floor); rig.floor = floor; rig.lookAt(v.x, v.z, v.size); };
 game.bus.on('floorChanged', ({ floor }) => home(floor));
 game.bus.on('focus', ({ place }) => rig.lookAt(place.x, place.z, 14));
 home(game.ui.floor);

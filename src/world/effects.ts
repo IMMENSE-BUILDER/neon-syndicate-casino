@@ -29,7 +29,7 @@ export class Effects {
   private e = new THREE.Euler();
 
   constructor(private game: Game, mats: Materials, private camera: THREE.Camera) {
-    const coin = new Builder().cyl(surf('#ffd060', 0.2, 1, { emis: 0.35 }), 0.045, 0.045, 0.012, 0, -0.006, 0, 12).build();
+    const coin = new Builder().cyl(surf('#ffd060', 0.2, 1, { emis: 0.9 }), 0.045, 0.045, 0.012, 0, -0.006, 0, 12).build();
     this.coins = new Pool(coin, mats.furniture, 700);
     const soft = (fragment: string): THREE.ShaderMaterial => new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -61,7 +61,7 @@ export class Effects {
   jackpot(at: Place): void {
     for (let i = 0; i < 110; i++) {
       const a = Math.random() * 6.283, v = 0.5 + Math.random() * 1.9;
-      this.emit({ x: at.x, y: 1.35, z: at.z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: 3.2 + Math.random() * 3.2, kind: 'coin', floor: at.floor, max: 2.2 + Math.random(), size: 0.8 + Math.random() * 0.6, fall: 8, bounce: true });
+      this.emit({ x: at.x, y: 1.35, z: at.z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: 3.2 + Math.random() * 3.2, kind: 'coin', floor: at.floor, max: 2.6 + Math.random() * 1.2, size: 1.5 + Math.random() * 0.9, fall: 8, bounce: true });
     }
     for (let i = 0; i < 90; i++) {
       const a = Math.random() * 6.283, v = 0.6 + Math.random() * 2.6;
@@ -83,8 +83,8 @@ export class Effects {
   private upgrade(b: Building): void {
     const c = buildingCentre(b), f = footprint(b.kind, b.rot);
     for (let i = 0; i < 120; i++) {
-      const a = (i / 120) * 6.283 * 3;
-      this.emit({ x: c.x + (Math.sin(a) * f.w) / 2, y: (i / 120) * 0.6, z: c.z + (Math.cos(a) * f.d) / 2, vx: -Math.sin(a) * 0.4, vz: -Math.cos(a) * 0.4, vy: 1.2 + (i / 120) * 2.4, kind: 'spark', floor: b.floor, max: 0.9 + Math.random() * 0.8, size: 0.06 + Math.random() * 0.1, fall: -0.4, drag: 0.8, color: i % 3 ? GOLD : CONFETTI[4] });
+      const a = (i / 120) * 6.283 * 3 + (Math.random() - 0.5) * 0.5;
+      this.emit({ x: c.x + (Math.sin(a) * f.w) / 2, y: (i / 120) * 0.6 + Math.random() * 0.4, z: c.z + (Math.cos(a) * f.d) / 2, vx: -Math.sin(a) * 0.4, vz: -Math.cos(a) * 0.4, vy: 1 + (i / 120) * 2.2 + Math.random() * 0.8, kind: 'spark', floor: b.floor, max: 0.9 + Math.random() * 0.8, size: 0.06 + Math.random() * 0.1, fall: -0.4, drag: 0.8, color: i % 3 ? GOLD : CONFETTI[4] });
     }
     for (let k = 0; k < 2; k++) this.waves.push({ x: c.x, z: c.z, t: -k * 0.2, max: 0.9, r: Math.max(f.w, f.d), color: GOLD, floor: b.floor });
   }
@@ -94,7 +94,9 @@ export class Effects {
   }
 
   private electric(at: Place, y: number): void {
-    for (let i = 0; i < 36; i++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 2.4; this.emit({ x: at.x, y, z: at.z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: 1 + Math.random() * 2, kind: 'spark', floor: at.floor, max: 0.4 + Math.random() * 0.5, size: 0.06, fall: 9, color: i % 2 ? CONFETTI[2] : GOLD }); }
+    for (let i = 0; i < 80; i++) { const a = Math.random() * 6.283, v = 1 + Math.random() * 3.4; this.emit({ x: at.x, y, z: at.z, vx: Math.sin(a) * v, vz: Math.cos(a) * v, vy: 1.4 + Math.random() * 3, kind: 'spark', floor: at.floor, max: 0.5 + Math.random() * 0.7, size: 0.07 + Math.random() * 0.13, fall: 7, color: new THREE.Color(i % 3 ? '#7fd4ff' : '#ffd070') }); }
+    for (let i = 0; i < 16; i++) this.emit({ x: at.x + Math.random() - 0.5, y: y + Math.random() * 0.4, z: at.z + Math.random() - 0.5, vy: 0.5 + Math.random() * 0.5, kind: 'smoke', floor: at.floor, max: 1.4 + Math.random() * 1.2, size: 0.55, fall: -0.2, drag: 1, color: new THREE.Color('#38342f') });
+    this.waves.push({ x: at.x, z: at.z, t: 0, max: 0.5, r: 1.8, color: new THREE.Color('#7fd4ff'), floor: at.floor });
   }
 
   private explode(at: Place): void {

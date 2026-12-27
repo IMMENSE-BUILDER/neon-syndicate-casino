@@ -29,7 +29,15 @@ export abstract class Shell {
   get d(): number { return PLANS[this.floor].d; }
 
   /** Pools from wall lamps and signs that are part of the building itself. */
-  splats(): Splat[] { return [...this.lamps, ...[...this.wings.values()].flatMap((w) => w.lamps)]; }
+  splats(): Splat[] {
+    const open = WINGS.filter((w) => w.floor === this.floor && !this.wings.has(w.id));
+    return [
+      ...this.lamps, ...[...this.wings.values()].flatMap((w) => w.lamps),
+      ...open.flatMap((w) => Array.from({ length: 5 }, (_, i): Splat => ({
+        x: (w.x0 + w.x1 + 1) / 2 - this.w / 2, z: w.z0 - this.d / 2 + ((i + 0.5) / 5) * (w.z1 - w.z0 + 1), rx: 5, rz: 5, r: 0.8, g: 0.62, b: 0.42,
+      }))),
+    ];
+  }
 
   protected mesh(b: Builder, shadow = true, parent: THREE.Object3D = this.root, mat: THREE.Material = this.mats.solid): THREE.Mesh {
     const m = new THREE.Mesh(b.build(), mat);
