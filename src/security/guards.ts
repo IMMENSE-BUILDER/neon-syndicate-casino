@@ -38,6 +38,8 @@ export class Guards {
   }
 
   private committed(game: Game): boolean { return game.state.security.lockdown || heistHot(game); }
+  /** Lockdown pulls guards off patrons, but saboteurs are still fair game until the raid begins. */
+  private calledOff(e: Escort, game: Game): boolean { return e.phase === 'approach' && (e.targetType === 'intruder' ? heistHot(game) : this.committed(game)); }
 
   /** Send the nearest guard after a patron. */
   dispatch(game: Game, patronId: number, alertId: number | null): boolean {
@@ -248,7 +250,7 @@ export class Guards {
   /** The assigned guard is out of action: find another, or let the approach lapse. */
   private handOver(e: Escort, game: Game): void {
     const target = game.agent(e.targetId);
-    const g = target && !(e.phase === 'approach' && this.committed(game)) ? this.pick(game, target) : null;
+    const g = target && !this.calledOff(e, game) ? this.pick(game, target) : null;
     e.guardId = g?.id ?? null;
     if (g && e.targetType === 'patron') (target as Patron).interceptedBy = g.id;
     if (g) stop(g);
@@ -265,7 +267,7 @@ export class Guards {
     if (e.phase !== 'walk') {
       const g = s.staff.find((m) => m.id === e.guardId);
       if (!g || !standing(g)) return this.handOver(e, game);
-      if (this.committed(game) && e.phase === 'approach') return this.cancel(e, game);
+      if (this.calledOff(e, game)) return this.cancel(e, game);
       const o = this.info(game, g.id);
       if ((opsOf(s).fighters[g.id]?.flinch ?? 0) > 0) return;
       e.t += dt;
