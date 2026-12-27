@@ -48,9 +48,22 @@ export function playHand(game: Exclude<GameKind, 'poker'>, bet: number, edge: nu
       return { net: straight(bet, edge, r < 0.55 ? 1 : r < 0.88 ? 2 : r < 0.99 ? 5 : 35, rng), jackpot: false };
     }
     case 'blackjack': return { net: evenMoney(bet, edge, 0.085, 0.045, rng), jackpot: false };
-    case 'baccarat': return { net: evenMoney(bet, edge, 0.095, 0, rng), jackpot: false };
+    case 'baccarat': return { net: edge < 0 ? evenMoney(bet, edge, TIE, 0, rng) : coupNet(bet, 'banker', dealCoup(rng), edge), jackpot: false };
   }
 }
+
+export type Side = 'player' | 'banker';
+const TIE = 0.095;
+
+/** One baccarat coup, shared by the whole table. */
+export const dealCoup = (rng: Rng): Side | 'tie' => {
+  const r = rng.next();
+  return r < TIE ? 'tie' : r < TIE + (1 - TIE) / 2 ? 'player' : 'banker';
+};
+
+/** Both sides win equally often; the house earns its edge as a commission on winning bets. */
+export const coupNet = (bet: number, side: Side, result: Side | 'tie', edge: number): number =>
+  result === 'tie' ? 0 : result === side ? bet * (1 - (2 * edge) / (1 - TIE)) : -bet;
 
 /** Every player antes `stake`; one wins the pot less the rake. Returns net per player. */
 export function pokerPot(stake: number, weights: number[], rake: number, rng: Rng): number[] {

@@ -80,7 +80,7 @@ export const CATALOG: Record<BuildingKind, BuildingDef> = {
     category: 'games', w: 4, d: 3, height: 1.1, floors: ['2F'], cost: 140_000, upgradeCost: [180_000, 400_000],
     upkeepPerHour: 220, prestige: 6, auraRadius: 7,
     seats: ring(6, 1.7, 1.12, -P * 0.6, P * 0.6), crew: [{ role: 'dealer', spot: { x: 0, z: -1.05, face: 0 } }],
-    game: { minBet: 1_000, maxBet: 25_000, betCap: 500_000, edge: 0.0125, edgeRange: [0.005, 0.06], roundSeconds: 14 },
+    game: { minBet: 1_000, maxBet: 15_000, betCap: 500_000, edge: 0.025, edgeRange: [0.005, 0.06], roundSeconds: 11 },
   }),
   cashier: def({
     kind: 'cashier', name: 'Cashier Cage', blurb: 'Turns chips into cash. Understaff it and queues build.',

@@ -19,6 +19,12 @@ Conventions: 1 cell = 1 m, characters about 1.75 m tall, y up, buildings rotate 
 - **sim technicians** repair any building whose status is `jammed` or `sabotaged`, and restore `security.power[floor]` at the B1 power junction (emit `power`). Unpowered floors stop games and cameras.
 - **meta** writes `economy.stars/netPerMin/milestones/loan` and `events`. The sim reads active `events` to change arrivals: `whaleBus` brings whales, `pokerNight` raises poker demand. Meta emits `eventStarted`; security handles `powerSurge` by cutting power and `tipOff` by raising heist threat.
 
+## Danger
+
+The sim reacts to `shot`, `explosion`, `lockdown`, `power` and `heistEnded`, and to armed intruders in `state.intruders`. Guests startle (`hit`), run (`run`) and hide (`sneak`); staff other than guards do the same and return to work by themselves. Buildings in a danger area take no new guests, and arrivals dip for a few minutes afterwards.
+
+The sim adds three optional saved fields to `Patron`: `party` (shared by friends), `visits` (set from the second visit) and `favourite`. `GameState.guestBook` holds guests who may return. All of them must survive a save.
+
 ## Cross-system commands
 
 Reached with `game.system<T>(name)`:

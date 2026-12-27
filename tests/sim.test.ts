@@ -1,90 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG } from '../src/core/catalog';
 import { Game } from '../src/core/game';
-import { Rng } from '../src/core/rng';
-import { starterState } from '../src/core/starter';
-import type { Building, GameKind, LedgerKey, Patron, Staff, StaffRole } from '../src/core/types';
-import { createSimSystems, SimSystem } from '../src/sim';
-import { playHand, pokerPot, streakSuspicion } from '../src/sim/odds';
-
-const STEP = 1 / 30;
-const DAY_SECONDS = 840;
-
-const make = (seed = 7, tweak?: (g: Game) => void): { g: Game; sim: SimSystem } => {
-  const g = new Game(starterState(seed));
-  tweak?.(g);
-  const [sim] = createSimSystems() as [SimSystem];
-  g.use(sim);
-  return { g, sim };
-};
-const run = (g: Game, seconds: number, each?: (i: number) => void): void => {
-  for (let i = 0; i < seconds * 30; i++) { g.step(STEP); each?.(i); }
-};
-const houseMoney = (g: Game): number => {
-  const e = g.state.economy;
-  return e.cash + e.cageCash + e.vault + g.state.staff.filter((m) => m.role === 'courier').reduce((a, m) => a + m.carrying, 0);
-};
-const scaleEdge = (k: number) => (g: Game): void => {
-  for (const b of g.state.buildings) {
-    const def = CATALOG[b.kind].game;
-    if (def) b.houseEdge = Math.min(def.edgeRange[1], b.houseEdge * k);
-  }
-};
-const checkReferences = (g: Game): void => {
-  const staff = new Map(g.state.staff.map((m) => [m.id, m]));
-  const crewed = new Set<number>();
-  for (const b of g.state.buildings) b.crew.forEach((id, i) => {
-    if (id === null) return;
-    expect(staff.get(id)?.role).toBe(CATALOG[b.kind].crew[i].role);
-    expect(crewed.has(id), `staff ${id} holds two posts`).toBe(false);
-    crewed.add(id);
-  });
-  const seats = new Set<string>();
-  const ids = new Set(g.state.buildings.map((b) => b.id));
-  for (const p of g.state.patrons) {
-    if (p.seat === null) continue;
-    expect(ids.has(p.targetId!), `${p.name} holds a seat in a missing building`).toBe(true);
-    const key = `${p.targetId}:${p.seat}`;
-    expect(seats.has(key), `seat ${key} taken twice`).toBe(false);
-    seats.add(key);
-  }
-};
-
-describe('odds', () => {
-  const HANDS = 1_500_000;
-  for (const game of ['slots', 'roulette', 'blackjack', 'baccarat'] as Exclude<GameKind, 'poker'>[]) {
-    const def = CATALOG[game].game!;
-    it(`${game} converges on the configured edge`, () => {
-      for (const edge of [def.edge, def.edgeRange[1]]) for (const level of [1, 3]) {
-        const rng = new Rng(11);
-        let net = 0;
-        let square = 0;
-        for (let i = 0; i < HANDS; i++) { const n = playHand(game, 1, edge, level, rng).net; net += n; square += n * n; }
-        const error = Math.sqrt(square / HANDS) / Math.sqrt(HANDS);
-        expect(Math.abs(-net / HANDS - edge), `edge ${edge} level ${level}`).toBeLessThan(4 * error);
-      }
-    });
-  }
-
-  it('poker pays every pot less exactly the rake', () => {
-    const rng = new Rng(3);
-    for (let i = 0; i < 500; i++) expect(pokerPot(100, [1, 1, 2, 1], 0.05, rng).reduce((a, b) => a + b, 0)).toBeCloseTo(-20, 6);
-  });
-
-  it('rarely suspects honest flat bettors, though streaks happen', () => {
-    const rng = new Rng(5);
-    let flagged = 0;
-    let ahead = 0;
-    for (let n = 0; n < 4000; n++) {
-      const history: Patron['history'] = [];
-      for (let i = 0; i < 24; i++) history.push({ bet: 100, net: playHand('blackjack', 100, CATALOG.blackjack.game!.edge, 1, rng).net, game: 'blackjack', t: i });
-      if (history.reduce((a, h) => a + h.net, 0) >= 800) ahead++;
-      if (streakSuspicion(history) > 0.5) flagged++;
-    }
-    expect(ahead).toBeGreaterThan(40);
-    expect(flagged / 4000).toBeLessThan(0.03);
-  });
-});
+import type { Building, LedgerKey, Patron, Staff, StaffRole } from '../src/core/types';
+import { createSimSystems } from '../src/sim';
+import { checkReferences, DAY_SECONDS, houseMoney, make, run, STEP } from './fixtures/sim';
 
 describe('a full day', () => {
   it('opens a new game with guests already on the floor, and only then', () => {
@@ -155,52 +73,6 @@ describe('a full day', () => {
     run(g, 60);
     expect((performance.now() - t) / 1800).toBeLessThan(2);
   });
-});
-
-describe('economy', () => {
-  const day = (seed: number, k = 1): { net: number; expected: number; mood: number; cost: number } => {
-    const { g } = make(seed, scaleEdge(k));
-    const start = houseMoney(g);
-    let mood = 0;
-    let n = 0;
-    run(g, DAY_SECONDS, (i) => { if (i % 300 === 0) for (const p of g.state.patrons) { mood += p.mood; n++; } });
-    let cost = 0;
-    for (const b of g.state.buildings) cost += CATALOG[b.kind].upkeepPerHour * 14;
-    for (const m of g.state.staff) cost += m.wagePerHour * 14;
-    return { net: houseMoney(g) - start, expected: g.state.buildings.reduce((a, b) => a + b.stats.wagered * b.houseEdge, 0), mood: mood / n, cost };
-  };
-  const mean = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
-  const seeds = Array.from({ length: 24 }, (_, i) => 100 + i);
-
-  it('makes the starter casino profitable but not runaway, and punishes greedy odds with bad moods', () => {
-    const fair = seeds.map((s) => day(s));
-    const greedy = seeds.map((s) => day(s, 2));
-    const profit = mean(fair.map((d) => d.net - d.cost));
-    expect(profit).toBeGreaterThan(0);
-    expect(profit).toBeLessThan(250_000);
-    expect(mean(greedy.map((d) => d.expected))).toBeGreaterThan(mean(fair.map((d) => d.expected)) * 1.2);
-    expect(mean(greedy.map((d) => d.mood))).toBeLessThan(mean(fair.map((d) => d.mood)) - 0.08);
-  }, 120_000);
-
-  it('gives cheats a real advantage and a visible trail', () => {
-    let won = 0;
-    let wagered = 0;
-    let cheats = 0, cheatN = 0, honest = 0, honestN = 0;
-    for (const seed of seeds.slice(0, 12)) {
-      const { g, sim } = make(seed);
-      g.bus.on('patronLeft', ({ patron: p }) => { if (p.tier === 'cheater') { won += p.bankroll - p.startBankroll; wagered++; } });
-      run(g, DAY_SECONDS, (i) => {
-        if (i % 1800 === 0 && i < 9000) sim.patrons.spawn('cheater');
-        if (i % 150) return;
-        for (const p of g.state.patrons) if (p.hands >= 14) {
-          if (p.tier === 'cheater') { cheats += p.suspicion; cheatN++; } else { honest += p.suspicion; honestN++; }
-        }
-      });
-    }
-    expect(won / wagered).toBeGreaterThan(500);
-    expect(cheats / cheatN).toBeGreaterThan(0.4);
-    expect(honest / honestN).toBeLessThan(0.15);
-  }, 60_000);
 });
 
 describe('releases', () => {
