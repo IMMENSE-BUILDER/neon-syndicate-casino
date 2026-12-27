@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../src/core/catalog';
 import { Rng } from '../src/core/rng';
 import type { GameKind, Patron } from '../src/core/types';
+import { make, run } from './fixtures/sim';
 import { coupNet, dealCoup, playHand, pokerPot, streakSuspicion } from '../src/sim/odds';
 
 describe('odds', () => {
@@ -57,5 +58,23 @@ describe('odds', () => {
     expect(best).toBeLessThanOrEqual(0);
     expect(worst).toBeGreaterThan(-3 * edge);
     for (const side of ['player', 'banker'] as const) expect(Math.abs(-net[side] / n - edge)).toBeLessThan(0.004);
+  });
+});
+
+describe('poker table', () => {
+  it('honours the ante already on the table when the limits change mid-hand', () => {
+    const { g, sim } = make(7);
+    const table = g.state.buildings.find((b) => b.kind === 'poker')!;
+    let hands = 0;
+    run(g, 840, () => {
+      for (const p of g.state.patrons) expect(p.bankroll).toBeGreaterThanOrEqual(0);
+      if (table.round.phase !== 'playing') { table.minBet = CATALOG.poker.game!.minBet; return; }
+      if (table.minBet === 1_000_000) return;
+      hands++;
+      const bets = g.state.patrons.filter((p) => p.targetId === table.id).map((p) => sim.ctx.pm.get(p.id)!.bet).filter((x) => x > 0);
+      expect(new Set(bets).size).toBe(1);
+      table.minBet = 1_000_000;
+    });
+    expect(hands).toBeGreaterThan(0);
   });
 });
