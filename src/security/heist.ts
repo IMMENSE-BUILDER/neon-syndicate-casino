@@ -112,7 +112,7 @@ export class Heist {
     const s = game.state;
     const i: Intruder = {
       id: s.nextId++, type: 'intruder', name: randomName(game.rng), ...p, heading: Math.PI, pose: 'walk', look: game.rng.int(0, 1e9), path: [],
-      crewId: s.security.heist.crewId, job, hp: { saboteur: 70, gunman: 122, safecracker: 105, boss: 170 }[job] * (job === 'saboteur' ? 1 : 1 + s.security.heist.threat * 0.5), disguised: job === 'saboteur', loot: 0, task, targetId: null,
+      crewId: s.security.heist.crewId, job, hp: { saboteur: 70, gunman: 112, safecracker: 98, boss: 155 }[job] * (job === 'saboteur' ? 1 : 1 + s.security.heist.threat * 0.5), disguised: job === 'saboteur', loot: 0, task, targetId: null,
     };
     s.intruders.push(i);
     return i;
