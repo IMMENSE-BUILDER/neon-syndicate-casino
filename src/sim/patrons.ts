@@ -580,7 +580,7 @@ export class Patrons {
   private serveQueue(id: number, q: number[]): void {
     const { ctx } = this;
     const b = ctx.buildings.get(id);
-    if (!b) return;
+    if (!b || ctx.alarm.unsafe.has(id)) return;
     const p = ctx.patrons.get(q[0]);
     if (!p) { q.shift(); return; }
     const seat = ctx.freeSeat(b);

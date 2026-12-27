@@ -114,6 +114,20 @@ describe('danger', () => {
     }
   });
 
+  it('holds the queue while a table is in danger', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const b = g.state.buildings.find((x) => x.floor === '1F' && x.kind === 'roulette')!;
+    const p = g.state.patrons.find((x) => x.floor === '2F' && x.state === 'playing')!;
+    sim.patrons.release(p);
+    Object.assign(p, { state: 'queueing', targetId: b.id, path: [] });
+    sim.ctx.queues.set(b.id, [p.id]);
+    for (let i = 0; i < 4; i++) { fire(g, spotToWorld(b, { x: 0, z: 0, face: 0 })); run(g, 1); }
+    expect(sim.ctx.freeSeat(b)).toBeGreaterThanOrEqual(0);
+    expect(p.seat).toBeNull();
+    expect(sim.ctx.queues.get(b.id)).toContain(p.id);
+  });
+
   it('empties the vault level when a crew breaks in, without losing the cart', () => {
     const f = full(21, undefended);
     const { g, sim, sec } = f;
