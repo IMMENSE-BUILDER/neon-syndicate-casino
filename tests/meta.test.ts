@@ -170,6 +170,13 @@ describe('saves', () => {
     }
   });
 
+  it('remembers returning guests, and still loads saves without a guest book', () => {
+    const s = starterState(7);
+    expect(parseSave(JSON.stringify(snapshot(s))).guestBook).toBeUndefined();
+    s.guestBook = [{ name: 'Ada Voss', look: 12, tier: 'regular', visits: 3, favourite: 'roulette', mood: 0.8, back: 900 }];
+    expect(parseSave(JSON.stringify(snapshot(s))).guestBook).toEqual(s.guestBook);
+  });
+
   it('returns looted cash, leaves auto staff unpinned and restores generator power', () => {
     const s = starterState(7);
     const auto = s.staff.find((m) => m.postId === null && s.buildings.some((b) => b.crew.includes(m.id))) ?? s.staff.find((m) => s.buildings.some((b) => b.crew.includes(m.id)))!;
