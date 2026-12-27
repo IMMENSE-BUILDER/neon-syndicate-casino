@@ -137,12 +137,13 @@ export class Characters {
   }
 
   private pose(a: Agent, b: Body, seat: { y: number; activity: 'cards' | 'slots' | 'none' }, dt: number): void {
-    const armed = this.weapon(a) !== null;
+    const weapon = this.weapon(a);
+    const armed = weapon !== null;
     const id = `${a.pose}${seat.y > 0}${armed}`;
     if (id !== b.pose) { if (b.pose) { b.from.set(b.now); b.blend = 0; } b.pose = id; }
     solvePose(this.target, {
       pose: a.pose, t: b.t, gait: b.gait, speed: b.speed, seat: seat.y, female: b.look.female, gown: b.look.outfit === 'gown' || b.look.outfit === 'cocktail' || b.look.outfit === 'waitress',
-      activity: seat.activity, energy: a.type === 'patron' ? a.excitement : 0.4, armed,
+      activity: seat.activity, energy: a.type === 'patron' ? a.excitement : 0.4, armed, pistol: weapon === 'pistol',
     });
     b.blend = Math.min(1, b.blend + dt / (a.pose === 'hit' ? 0.08 : 0.32));
     const k = b.blend * b.blend * (3 - 2 * b.blend);
