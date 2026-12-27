@@ -4,9 +4,12 @@ import { buildingCentre } from '../core/grid';
 import { entrancePlace, randomName } from '../core/state';
 import type { Building, FloorId, GameKind, Patron, PatronTier, Place } from '../core/types';
 import { clamp01, facing, money, seatPlace, type Errand, type LeaveReason, type PatronMemory, type SimContext } from './context';
+import type { Fear } from './fear';
+import { callBack, firstName, friends, joinParty, leaveParty, signOut } from './guests';
 import { rigging } from './odds';
 import { baseStake, between, CHEAT_GAMES, cheatMethod, TIERS, trait } from './profiles';
 import { affordable, desiredBet, oddsMood, type Rounds } from './rounds';
+import * as say from './thoughts';
 
 export const MAX_PATRONS = 160;
 const PHASE_CROWD = { warmup: 0.65, golden: 0.9, peak: 1.1, highroller: 0.8 } as const;
@@ -15,10 +18,14 @@ const PHASE_WHALES = { warmup: 0.5, golden: 0.9, peak: 1.2, highroller: 1.7 } as
 export const WHALE_PRESTIGE = 25;
 const GAME_NAME: Record<GameKind, string> = { slots: 'the slots', blackjack: 'blackjack', roulette: 'roulette', poker: 'poker', baccarat: 'baccarat' };
 const SPEED = 1.55;
+/** Tourists dawdle, regulars know the way and whales never hurry. */
+const PACE: Record<PatronTier, number> = { tourist: 0.88, regular: 1.08, whale: 0.8, cheater: 1 };
+const PARTY_CHANCE: Record<PatronTier, number> = { tourist: 0.5, regular: 0.25, whale: 0, cheater: 0 };
 
 /** Guests: arrival, needs, choices, movement and departure. */
 export class Patrons {
   rounds!: Rounds;
+  fear!: Fear;
   private arrivalDebt = 0;
   private whaleDebt = 0;
   private clock = 0;
@@ -33,7 +40,9 @@ export class Patrons {
     const { ctx } = this;
     for (const p of ctx.state.patrons) {
       ctx.patrons.set(p.id, p);
+      joinParty(ctx, p);
       const m = this.remember(p, 0.6);
+      m.taken = p.state === 'escorted';
       if (p.state === 'escorted' || p.state === 'gone') continue;
       const b = ctx.buildings.get(p.targetId ?? -1);
       const seated = b && p.seat !== null && b.seats[p.seat] === p.id;
@@ -64,26 +73,32 @@ export class Patrons {
       errand: 'lobby', t: 0, wait: 0, leaveAt: this.ctx.now + between(prof.stay, rng.next()) * left, rounds: 0,
       roundLimit: rng.int(...prof.rounds), bet: 0, hot: 0, tell: 0, flagged: false, avoid: new Map(), waiter: null,
       reason: null, cashedOut: false, tries: 0, cheer: 0, held: false, exit: null,
+      scare: 'none', shock: null, refuge: null, look: null, scoped: false, follows: null, side: 'banker', soothed: false, taken: false,
     };
     this.ctx.pm.set(p.id, m);
     return m;
   }
 
-  spawn(tier: PatronTier, at?: Place): Patron {
+  spawn(tier: PatronTier, at?: Place, party?: number): Patron {
     const { rng, state } = this.ctx;
-    const look = rng.int(0, 1e9);
+    const known = party === undefined ? callBack(this.ctx, tier, rng) : null;
+    const look = known?.look ?? rng.int(0, 1e9);
     const lift = tier === 'whale' && !at && rng.chance(0.6);
     const shaft = SHAFTS.find((s) => s.id === 'patron' && s.floor === '2F')!;
     const door = entrancePlace();
     const from = at ?? (lift ? cellToWorld('2F', shaft.access.cx, shaft.access.cz) : { ...door, x: door.x + rng.range(-0.9, 1.9) });
     const bankroll = Math.round(between(TIERS[tier].bankroll, rng.next() ** (tier === 'whale' ? 1.6 : 1.3)) / 50) * 50;
     const p: Patron = {
-      id: state.nextId++, type: 'patron', name: randomName(rng), ...from, heading: lift ? 0 : Math.PI, pose: 'walk', look, path: [],
+      id: state.nextId++, type: 'patron', name: known?.name ?? randomName(rng), ...from, heading: lift ? 0 : Math.PI, pose: 'walk', look, path: [],
       tier, coverTier: tier === 'cheater' ? (bankroll > 6_000 || trait(look, 12) < 0.5 ? 'regular' : 'tourist') : tier,
-      bankroll, startBankroll: bankroll, mood: rng.range(0.55, 0.75), excitement: rng.range(0.3, 0.6), thirst: rng.range(0, 0.35), suspicion: 0,
+      bankroll, startBankroll: bankroll, mood: clamp01(rng.range(0.55, 0.75) + (known ? 0.25 * (known.mood - 0.5) : 0)), excitement: rng.range(0.3, 0.6), thirst: rng.range(0, 0.35), suspicion: 0,
       state: 'arriving', targetId: null, seat: null, history: [], hands: 0, wins: 0, exposed: false, interceptedBy: null,
-      thought: tier === 'whale' ? 'I trust my usual table is ready.' : rng.pick(['What a place. Where do I start?', 'Tonight feels lucky.', 'Look at those chandeliers!']),
+      thought: '',
     };
+    if (party !== undefined) p.party = party;
+    if (known) { p.visits = known.visits + 1; p.favourite = known.favourite; }
+    p.thought = say.arriving(p);
+    joinParty(this.ctx, p);
     state.patrons.push(p);
     state.totals.patrons++;
     this.ctx.patrons.set(p.id, p);
@@ -112,12 +127,15 @@ export class Patrons {
     if (m) { m.bet = 0; m.waiter = null; m.wait = 0; }
   }
 
-  private remove(p: Patron): void {
+  remove(p: Patron): void {
     const { ctx } = this;
     const m = ctx.pm.get(p.id);
     const reason: LeaveReason = p.state === 'gone' ? 'ejected' : m?.reason ?? 'tired';
     this.release(p);
     p.state = 'gone';
+    ctx.unclaim(p.id);
+    leaveParty(ctx, p);
+    signOut(ctx, p, reason);
     const i = ctx.state.patrons.indexOf(p);
     if (i >= 0) ctx.state.patrons.splice(i, 1);
     ctx.patrons.delete(p.id);
@@ -136,7 +154,7 @@ export class Patrons {
       const m = ctx.pm.get(p.id)!;
       m.bet = 0;
       m.waiter = null;
-      if (p.state === 'escorted' || p.state === 'gone') continue;
+      if (p.state === 'escorted' || p.state === 'gone' || m.scare !== 'none') continue;
       p.mood = clamp01(p.mood - 0.08);
       this.think(p, 1 + ctx.rng.next());
       p.thought = `They took away the ${CATALOG[b.kind].name}!`;
@@ -165,7 +183,8 @@ export class Patrons {
     const crowd = Math.min(MAX_PATRONS, seats * (0.28 + 0.16 * stars) * PHASE_CROWD[phase] * (this.eventOn('pokerNight') ? 1.2 : 1));
     const draw = Math.max(0, (ctx.floorPrestige['2F'] - WHALE_PRESTIGE) / 40);
     const whales = Math.min(vip * 0.8, 3.2 * Math.min(3, draw) * (stars / 2.5) * PHASE_WHALES[phase] * (this.eventOn('whaleBus') ? 2.6 : 1) * (this.eventOn('pokerNight') ? 1.3 : 1));
-    return { crowd, whales };
+    const calm = 1 - 0.5 * ctx.alarm.tension;
+    return { crowd: crowd * calm, whales: whales * calm };
   }
 
   private commoner(): PatronTier {
@@ -174,13 +193,16 @@ export class Patrons {
     let deterrent = 0;
     for (const b of ctx.state.buildings) if (b.floor !== 'B1' && (b.kind === 'guardPost' || b.kind === 'metalDetector')) deterrent += b.level;
     const cheat = (0.035 + 0.008 * stars) * (1 - Math.min(0.4, deterrent * 0.05));
-    const r = ctx.rng.next();
-    return r < cheat ? 'cheater' : r < cheat + 0.26 + 0.06 * stars ? 'regular' : 'tourist';
+    const regular = 0.26 + 0.06 * stars;
+    // Groups arrive on one roll, so weigh each kind by its usual party size.
+    const odds = { cheater: cheat, regular: regular / (1 + 1.5 * PARTY_CHANCE.regular), tourist: (1 - cheat - regular) / (1 + 2 * PARTY_CHANCE.tourist) };
+    const r = ctx.rng.next() * (odds.cheater + odds.regular + odds.tourist);
+    return r < odds.cheater ? 'cheater' : r < odds.cheater + odds.regular ? 'regular' : 'tourist';
   }
 
   private arrivals(): void {
     const { ctx } = this;
-    if (ctx.state.security.lockdown) return;
+    if (ctx.state.security.lockdown || !ctx.alarm.doorsClear()) return;
     const { crowd, whales } = this.demand();
     if (!this.started) {
       this.started = true;
@@ -193,17 +215,38 @@ export class Patrons {
     this.arrivalDebt += fill(others, crowd - whales * 0.5, 270) * ctx.rng.range(0.4, 1.6);
     this.whaleDebt += fill(nWhale, whales, 330) * ctx.rng.range(0.4, 1.6);
     if (this.whaleDebt >= 1 && ctx.patrons.size < MAX_PATRONS) { this.whaleDebt -= 1; this.spawn('whale'); }
-    else if (this.arrivalDebt >= 1 && ctx.patrons.size < MAX_PATRONS) { this.arrivalDebt -= 1; this.spawn(this.commoner()); }
+    else if (this.arrivalDebt >= 1 && ctx.patrons.size < MAX_PATRONS) this.arrivalDebt -= this.welcome(this.commoner());
     this.arrivalDebt = Math.min(this.arrivalDebt, 3);
     this.whaleDebt = Math.min(this.whaleDebt, 2);
+  }
+
+  /** Bring in one guest, or a group of friends. Returns how many came. */
+  private welcome(tier: PatronTier): number {
+    const { ctx } = this;
+    const n = Math.min(MAX_PATRONS - ctx.patrons.size, ctx.rng.chance(PARTY_CHANCE[tier]) ? ctx.rng.int(2, tier === 'tourist' ? 4 : 3) : 1);
+    if (n < 2) { this.spawn(tier); return 1; }
+    const party = ctx.state.nextId++;
+    for (let i = 0; i < n; i++) this.spawn(tier, undefined, party);
+    return n;
   }
 
   /** A new game starts mid-evening with guests already on the floor. */
   private openDoors(n: number): void {
     const { ctx } = this;
+    let tier: PatronTier = 'tourist';
+    let party: number | undefined;
+    let mates = 0;
+    let at = { x: 0, z: 0 };
     for (let i = 0; i < n; i++) {
-      const spot = ctx.stand(-1 - i, '1F', ctx.rng.range(-13, 13), ctx.rng.range(-13, 15), 'public');
-      const p = this.spawn(ctx.rng.chance(0.4) ? 'regular' : 'tourist', spot);
+      if (mates > 0) mates--;
+      else {
+        tier = ctx.rng.chance(0.4) ? 'regular' : 'tourist';
+        at = { x: ctx.rng.range(-13, 13), z: ctx.rng.range(-13, 15) };
+        mates = ctx.rng.chance(PARTY_CHANCE[tier]) ? ctx.rng.int(1, 2) : 0;
+        party = mates ? ctx.state.nextId++ : undefined;
+      }
+      const spot = ctx.stand(-1 - i, '1F', at.x, at.z, 'public');
+      const p = this.spawn(tier, spot, party);
       ctx.pm.get(p.id)!.t = i * 0.12;
     }
     for (let i = 0; i < n; i++) ctx.unclaim(-1 - i);
@@ -223,10 +266,12 @@ export class Patrons {
       if (p.state === 'escorted') {
         if (p.targetId !== null || p.seat !== null) this.release(p);
         m.held = false;
+        if (!m.taken) { m.taken = true; this.fear.arrest(p); }
         continue;
       }
       if ((slow + p.id) % 30 === 0) this.needs(p, m);
       if (this.hold(p, m)) continue;
+      if (!this.wanted(p) && this.fear.drive(p, m, dt, slow)) continue;
       this.act(p, m, dt);
     }
     if (slow % 10 === 0) for (const [id, q] of ctx.queues) if (q.length) this.serveQueue(id, q);
@@ -244,6 +289,7 @@ export class Patrons {
     if (p.state === 'playing') return false;
     if (!m.held) {
       m.held = true;
+      m.scare = 'none';
       this.release(p);
       p.path = [];
       p.state = 'deciding';
@@ -264,13 +310,15 @@ export class Patrons {
     const base = 0.6 + Math.min(0.14, (aura?.prestige ?? 4) * 0.007) - (p.thirst > 0.75 ? 0.35 * (p.thirst - 0.5) : 0);
     let mood = p.mood + (base - p.mood) * 0.008;
     if (seated && isGame(seated.kind) && p.tier !== 'cheater') mood += oddsMood(seated) * (0.6 + TIERS[p.tier].oddsSense);
-    if (!ctx.powered(p.floor)) mood -= 0.006;
-    if (ctx.state.security.lockdown) mood -= 0.004;
+    if (m.scare === 'none') {
+      if (!ctx.powered(p.floor)) mood -= 0.006;
+      if (ctx.state.security.lockdown) mood -= 0.004;
+    }
     p.mood = clamp01(mood);
     if (m.avoid.size) for (const [id, until] of m.avoid) if (until < ctx.now) m.avoid.delete(id);
   }
 
-  private think(p: Patron, delay: number): void {
+  think(p: Patron, delay: number): void {
     p.state = 'deciding';
     p.pose = 'idle';
     const m = this.ctx.pm.get(p.id)!;
@@ -283,7 +331,7 @@ export class Patrons {
     switch (p.state) {
       case 'arriving':
         p.pose = 'walk';
-        if (ctx.game.nav.follow(p, SPEED, dt)) this.think(p, ctx.rng.range(0.3, 1.6));
+        if (ctx.game.nav.follow(p, this.pace(p), dt)) this.think(p, ctx.rng.range(0.3, 1.6));
         return;
       case 'deciding':
         m.t -= dt;
@@ -291,7 +339,7 @@ export class Patrons {
         return;
       case 'walking':
         p.pose = 'walk';
-        if (ctx.game.nav.follow(p, SPEED * (0.9 + 0.2 * trait(p.look, 1)), dt)) this.arrive(p, m);
+        if (ctx.game.nav.follow(p, this.pace(p), dt)) this.arrive(p, m);
         return;
       case 'queueing': this.queueing(p, m, dt); return;
       case 'playing': this.playing(p, m, dt); return;
@@ -303,14 +351,26 @@ export class Patrons {
       case 'cashing': this.cashing(p, m, dt); return;
       case 'leaving':
         p.pose = 'walk';
-        if (p.path.length && !ctx.game.nav.follow(p, SPEED * (m.reason === 'angry' ? 1.25 : 1), dt)) return;
+        if (p.path.length && !ctx.game.nav.follow(p, this.pace(p) * (m.reason === 'angry' ? 1.3 : 1), dt)) return;
         m.t -= dt;
         if (this.atExit(p, m)) this.remove(p);
         else if (m.t <= 0) this.exit(p, m);
     }
   }
 
+  /** Friends keep step with each other. */
+  private pace(p: Patron): number { return SPEED * PACE[p.tier] * (0.9 + 0.2 * trait(p.party ?? p.look, 1)); }
+
   private arrive(p: Patron, m: PatronMemory): void {
+    if (m.errand === 'look') {
+      const at = this.ctx.buildings.get(m.look ?? -1);
+      const thought = p.thought;
+      this.think(p, m.scoped ? this.ctx.rng.range(5, 11) : this.ctx.rng.range(4, 8));
+      p.thought = thought;
+      if (at) facing(p, buildingCentre(at));
+      if (at && !isGame(at.kind)) p.mood = clamp01(p.mood + 0.04);
+      return;
+    }
     const b = this.ctx.buildings.get(p.targetId ?? -1);
     if (!b || p.seat === null || b.seats[p.seat] !== p.id) { this.release(p); this.think(p, this.ctx.rng.range(1.5, 4)); return; }
     const s = seatPlace(b, p.seat);
@@ -363,10 +423,12 @@ export class Patrons {
 
   private decide(p: Patron, m: PatronMemory): void {
     const { ctx } = this;
+    ctx.unclaim(p.id);
     const out = this.wantsOut(p, m);
     if (out) { this.leave(p, m, out); return; }
     if (p.thirst > 0.62 && ctx.rng.chance(p.thirst) && this.visit(p, m, 'bar')) return;
     if (p.mood < 0.42 && ctx.rng.chance(0.5) && this.visit(p, m, 'lounge')) return;
+    if (this.stroll(p, m)) return;
     const pick = this.chooseGame(p, m);
     if (pick && this.sitOrQueue(p, m, pick, 'game')) {
       const b = pick;
@@ -376,8 +438,34 @@ export class Patrons {
     this.wander(p, m, pick !== null);
   }
 
+  /** Sightseeing, watching a wheel, or sizing up a table before sitting down. */
+  private stroll(p: Patron, m: PatronMemory): boolean {
+    const { ctx } = this;
+    const { rng } = ctx;
+    const scope = p.tier === 'cheater' && !m.scoped;
+    const watch = !scope && p.tier !== 'whale' && rng.chance(0.05);
+    if (!scope && !watch && !(p.tier === 'tourist' && m.look === null && rng.chance(0.2))) return false;
+    const spots = ctx.state.buildings.filter((b) => b.floor === p.floor && !ctx.alarm.unsafe.has(b.id)
+      && (scope ? CHEAT_GAMES[cheatMethod(p)].includes(b.kind as GameKind) && b.seats.some((s) => s !== null)
+        : watch ? b.kind === 'roulette' && b.round.phase !== 'idle' : b.kind === 'fountain' || b.kind === 'statue' || b.kind === 'neonSign'));
+    m.scoped ||= scope;
+    if (!spots.length) return false;
+    const b = rng.pick(spots);
+    const c = buildingCentre(b);
+    const out = Math.ceil(Math.max(CATALOG[b.kind].w, CATALOG[b.kind].d) / 2) + 1;
+    if (!ctx.walk(p, ctx.stand(p.id, b.floor, c.x, c.z, 'public', out), 'public')) return false;
+    m.look = b.id;
+    m.errand = 'look';
+    p.state = 'walking';
+    p.thought = scope || watch ? say.watching(p) : say.strolling(p, b.kind === 'neonSign' ? 'neon sign' : b.kind);
+    return true;
+  }
+
   private reasonFor(p: Patron, b: Building): string {
     const kind = b.kind as GameKind;
+    const mate = friends(this.ctx, p).find((o) => o.targetId === b.id);
+    if (mate) return `Let me join ${firstName(mate.name)} at ${GAME_NAME[kind]}.`;
+    if (kind === p.favourite && p.state !== 'queueing') return `Straight to ${GAME_NAME[kind]}, as always.`;
     if (p.state === 'queueing') return `Worth a short wait for ${GAME_NAME[kind]}.`;
     if (rigging(kind, b.houseEdge) < -0.3) return `The odds on ${GAME_NAME[kind]} look generous.`;
     if ((this.ctx.aura.get(b.id)?.prestige ?? 0) > 18) return `That table by the ${p.tier === 'whale' ? 'chandelier has the right company' : 'nice decor looks fun'}.`;
@@ -395,6 +483,7 @@ export class Patrons {
     const poker = this.eventOn('pokerNight') ? 1.5 : 0;
     const last = p.history[p.history.length - 1]?.game;
     const cheats = p.tier === 'cheater' ? CHEAT_GAMES[cheatMethod(p)] : null;
+    const mates = friends(ctx, p);
     let best: Building | null = null;
     let top = -Infinity;
     for (const b of ctx.state.buildings) {
@@ -412,6 +501,8 @@ export class Patrons {
       if (b.kind === 'roulette') score += 0.12 * seated;
       if (b.kind === 'poker') score += poker + (seated === 1 ? 0.8 : seated > 1 ? 0.4 : 0);
       if (b.kind === last) score -= 0.3;
+      if (b.kind === p.favourite) score += 0.8;
+      if (mates.some((o) => o.targetId === b.id && o.seat !== null)) score += 1.5;
       if (cheats?.includes(b.kind)) score += 5;
       score += ctx.rng.next() * 0.7;
       if (score > top) { top = score; best = b; }
@@ -424,7 +515,7 @@ export class Patrons {
     let best: Building | null = null;
     let near = Infinity;
     for (const b of ctx.state.buildings) {
-      if (b.kind !== kind || m.avoid.has(b.id) || ctx.freeSeat(b) < 0) continue;
+      if (b.kind !== kind || ctx.alarm.unsafe.has(b.id) || m.avoid.has(b.id) || ctx.freeSeat(b) < 0) continue;
       if (!this.allowed(p, b) || (p.tier === 'whale' && b.floor === '1F')) continue;
       const d = this.distance(p, b);
       if (d < near) { near = d; best = b; }
@@ -438,7 +529,8 @@ export class Patrons {
   private sitOrQueue(p: Patron, m: PatronMemory, b: Building, errand: Errand): boolean {
     const { ctx } = this;
     const q = ctx.queues.get(b.id);
-    const seat = q?.length ? -1 : ctx.freeSeat(b);
+    const mate = q?.length ? undefined : friends(ctx, p).find((o) => o.targetId === b.id && o.seat !== null);
+    const seat = q?.length ? -1 : ctx.freeSeat(b, mate?.seat ?? undefined);
     if (seat >= 0) return this.takeSeat(p, m, b, seat, errand);
     const spots = ctx.queueSpots.get(b.id) ?? [];
     const place = q?.length ?? 0;
@@ -515,7 +607,7 @@ export class Patrons {
     const { ctx } = this;
     const b = ctx.buildings.get(p.targetId ?? -1);
     if (!b) { this.release(p); this.think(p, 1); return; }
-    if (!ctx.game.nav.follow(p, SPEED, dt)) { p.pose = 'walk'; return; }
+    if (!ctx.game.nav.follow(p, this.pace(p), dt)) { p.pose = 'walk'; return; }
     p.pose = 'idle';
     facing(p, buildingCentre(b));
     m.wait += dt;
@@ -573,6 +665,7 @@ export class Patrons {
       p.mood = clamp01(p.mood + 0.018 * r * size);
       p.excitement = clamp01(p.excitement + 0.035 * r);
       if (jackpot) { p.mood = 1; p.excitement = 1; m.cheer = 8; p.pose = 'cheer'; p.thought = `JACKPOT! ${money(net)}!`; }
+      if (jackpot || r >= 4) this.share(p, net);
       else if (r >= 1.5 || p.excitement > 0.7) { m.cheer = 1.6; p.pose = 'cheer'; }
     } else if (net < 0) {
       if (!cheat) p.mood = clamp01(p.mood - 0.016 * size - 0.05 * Math.min(1, bet / Math.max(1, p.bankroll + bet)));
@@ -581,7 +674,7 @@ export class Patrons {
     const recent = p.history.slice(-4);
     const streak = recent.length === 4 ? recent.reduce((s, h) => s + Math.sign(h.net), 0) : 0;
     if (streak === -4 && !cheat) { p.pose = 'angry'; m.cheer = 1.6; }
-    if (!jackpot && !(cheat && m.hot > 0)) p.thought = this.playThought(p, b, net, streak);
+    if (!jackpot && !(cheat && m.hot > 0)) p.thought = say.playing(p, b, net, streak, ctx.crewAt(b, 0));
     if (this.wanted(p)) return;
     const reason = this.wantsOut(p, m);
     if (reason) { this.leave(p, m, reason); return; }
@@ -593,14 +686,27 @@ export class Patrons {
     }
   }
 
-  private playThought(p: Patron, b: Building, net: number, streak: number): string {
-    if (rigging(b.kind as GameKind, b.houseEdge) > 0.7 && p.mood < 0.5) return 'These odds feel rigged.';
-    if (streak <= -4) return 'Four in a row. This table hates me.';
-    if (streak >= 3) return 'I cannot lose tonight!';
-    if (p.thirst > 0.6) return 'Where does a player get a drink around here?';
-    if (p.bankroll > p.startBankroll * 1.5) return `Up ${money(p.bankroll - p.startBankroll)}. Keep it going.`;
-    if (p.bankroll < p.startBankroll * 0.4) return 'I should slow down before it is all gone.';
-    return net > 0 ? `Won ${money(net)}. Nice.` : net < 0 ? `There goes ${money(-net)}.` : 'A push. Still in it.';
+  /** Friends nearby celebrate a big win too. */
+  private share(p: Patron, net: number): void {
+    const { ctx } = this;
+    for (const o of friends(ctx, p)) {
+      if (o.floor !== p.floor || Math.hypot(o.x - p.x, o.z - p.z) > 9) continue;
+      o.mood = clamp01(o.mood + 0.05);
+      o.excitement = clamp01(o.excitement + 0.2);
+      o.thought = `${firstName(p.name)} just won ${money(net)}!`;
+      if (o.state === 'playing') { o.pose = 'cheer'; ctx.pm.get(o.id)!.cheer = 2.5; }
+    }
+  }
+
+  /** When one friend goes home the others follow before long. */
+  private gather(p: Patron): void {
+    const { ctx } = this;
+    for (const o of friends(ctx, p)) {
+      const m = ctx.pm.get(o.id);
+      if (!m || m.reason) continue;
+      const by = ctx.now + ctx.rng.range(20, 90);
+      if (by < m.leaveAt) { m.leaveAt = by; m.follows = firstName(p.name); }
+    }
   }
 
   // ---------------------------------------------------------------- drinks
@@ -651,6 +757,7 @@ export class Patrons {
   leave(p: Patron, m: PatronMemory, reason: LeaveReason): void {
     const { ctx } = this;
     const thought = p.thought;
+    if (!m.reason && reason !== 'broke') this.gather(p);
     m.reason = reason;
     this.release(p);
     if (!m.cashedOut && p.bankroll >= 100 && this.toCage(p, m)) return;
@@ -659,7 +766,7 @@ export class Patrons {
     p.pose = reason === 'angry' ? 'angry' : 'walk';
     p.thought = reason === 'broke' ? 'Cleaned out. Time to go home.'
       : reason === 'angry' ? (thought.includes('rigged') || thought.includes('Unacceptable') ? thought : 'This place is a clip joint. Never again.')
-        : reason === 'happy' ? 'What a night. I will be back.' : 'Long day. Heading home.';
+        : m.follows ? `${m.follows} is ready to go, so I am too.` : reason === 'happy' ? 'What a night. I will be back.' : 'Long day. Heading home.';
     m.tries = 0;
     if (ctx.budget > 0) this.exit(p, m); else { p.path = []; m.t = 0; }
   }
@@ -669,7 +776,7 @@ export class Patrons {
     let best: Building | null = null;
     let cost = Infinity;
     for (const b of ctx.state.buildings) {
-      if (b.kind !== 'cashier' || m.avoid.has(b.id)) continue;
+      if (b.kind !== 'cashier' || m.avoid.has(b.id) || ctx.alarm.unsafe.has(b.id)) continue;
       const c = this.distance(p, b) + (ctx.queues.get(b.id)?.length ?? 0) * 6 + (b.crew.some((x) => x !== null) ? 0 : 60);
       if (c < cost) { cost = c; best = b; }
     }
@@ -700,15 +807,21 @@ export class Patrons {
     this.leave(p, m, reason);
   }
 
-  private exitPlace(m: PatronMemory): Place { return m.exit ?? entrancePlace(); }
+  exitPlace(m: PatronMemory): Place { return m.exit ?? entrancePlace(); }
 
-  private atExit(p: Patron, m: PatronMemory): boolean {
+  atExit(p: Patron, m: PatronMemory): boolean {
     const e = this.exitPlace(m);
     return p.floor === e.floor && Math.hypot(p.x - e.x, p.z - e.z) < 1.2;
   }
 
   private exit(p: Patron, m: PatronMemory): void {
     m.t = 3;
+    if (this.exitPlace(m).floor === '1F' && !this.ctx.alarm.doorsClear()) {
+      p.path = [];
+      p.pose = 'idle';
+      p.thought = 'I am not going near those doors yet.';
+      return;
+    }
     if (this.ctx.walk(p, this.exitPlace(m), 'public')) return;
     m.exit = null;
     if (++m.tries > 4) this.remove(p);
