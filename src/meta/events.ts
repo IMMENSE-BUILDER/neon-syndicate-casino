@@ -1,3 +1,5 @@
+import { CATALOG } from '../core/catalog';
+import { spotToWorld } from '../core/grid';
 import type { Game } from '../core/game';
 import { DAY_END } from '../core/state';
 import { Rng } from '../core/rng';
@@ -67,7 +69,12 @@ export class EventSchedule {
   private finish(e: ScheduledEvent): void {
     if (e.kind !== 'pokerNight') return;
     const s = this.game.state;
-    const tables = s.buildings.filter((b) => b.kind === 'poker' && b.status === 'ok' && b.crew[0] !== null).length;
+    const tables = s.buildings.filter((b) => {
+      const dealer = s.staff.find((m) => m.id === b.crew[0]);
+      if (b.kind !== 'poker' || b.status !== 'ok' || !s.security.power[b.floor] || !dealer) return false;
+      const spot = spotToWorld(b, CATALOG.poker.crew[0].spot);
+      return dealer.floor === b.floor && Math.hypot(dealer.x - spot.x, dealer.z - spot.z) < 1;
+    }).length;
     const pay = Math.round(tables * SPONSOR_PER_TABLE * s.economy.stars);
     if (pay > 0) this.game.earn('event', pay);
     this.game.bus.emit('notify', pay > 0
