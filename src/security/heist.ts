@@ -39,6 +39,8 @@ export class Heist {
 
   private drawerCash(game: Game): number { return Math.max(0, game.state.economy.cash) * HEIST.drawers; }
 
+  private cages(game: Game): Building[] { return game.state.buildings.filter((b) => b.kind === 'cashier' && b.floor === '1F'); }
+
   stake(game: Game): number { return game.state.economy.vault + game.state.economy.cageCash; }
 
   private assess(dt: number, game: Game): void {
@@ -82,8 +84,8 @@ export class Heist {
     const s = game.state;
     const ops = opsOf(s);
     if (s.security.heist.stage !== 'none') return false;
-    const cages = s.buildings.filter((b) => b.kind === 'cashier' && b.floor === '1F');
-    const cage = cages.length && (target === 'cage' || (!target && ops.lastRaidAt !== null && game.rng.chance(HEIST.cageChance)) || s.economy.vault < HEIST.minLoot && s.economy.cageCash > s.economy.vault) ? game.rng.pick(cages) : null;
+    const cages = this.cages(game);
+    const cage = cages.length && (target === 'cage' || (!target && ops.lastRaidAt !== null && game.rng.chance(HEIST.cageChance)) || s.economy.vault < HEIST.minLoot && this.drawers(game) > s.economy.vault) ? game.rng.pick(cages) : null;
     const threat = s.security.heist.threat;
     const waves: HeistOps['waves'] = ['safecracker', 'boss'];
     const gunmen = 4 + Math.round(threat * 4) - (cage ? 1 : 0);
@@ -135,7 +137,7 @@ export class Heist {
     if (h.stage === 'none') {
       if (ops.nextHeistAt < 0) ops.nextHeistAt = s.time + HEIST.firstAfter * game.rng.range(1, 1.35);
       if (s.time < ops.nextHeistAt) return;
-      if (this.stake(game) < HEIST.minLoot) ops.nextHeistAt = s.time + 60; else this.start(game);
+      if (Math.max(this.stake(game), this.cages(game).length ? this.drawers(game) : 0) < HEIST.minLoot) ops.nextHeistAt = s.time + 60; else this.start(game);
       return;
     }
     const plan = ops.heist;

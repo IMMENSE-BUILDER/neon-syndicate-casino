@@ -219,6 +219,13 @@ describe('cage raids', () => {
     expect(e.cageCash).toBeCloseTo(5_000, 0);
   }, 20_000);
 
+  it('go ahead on schedule when only the drawers are worth robbing', () => {
+    const r = rig(41, (s) => { s.economy.vault = 0; s.economy.cageCash = 0; });
+    r.game.state.security.ops!.nextHeistAt = 0;
+    r.run(1);
+    expect(r.game.state.security.ops!.heist?.target).toBe('cage');
+  });
+
   it('come up now and then, but never first', () => {
     const count = (first: boolean): number => Array.from({ length: 40 }, (_, seed) => {
       const r = rig(seed);
