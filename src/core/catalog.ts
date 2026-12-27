@@ -47,14 +47,14 @@ export const CATALOG: Record<BuildingKind, BuildingDef> = {
     category: 'games', w: 4, d: 2, height: 2.2, floors: ALL_PUBLIC, cost: 18_000, upgradeCost: [22_000, 48_000],
     upkeepPerHour: 60, prestige: 1, auraRadius: 4,
     seats: [-1.5, -0.5, 0.5, 1.5].map((x) => ({ x, z: 0.62, face: P })), crew: [],
-    game: { minBet: 5, maxBet: 100, betCap: 1_000, edge: 0.08, edgeRange: [0.02, 0.2], roundSeconds: 5 },
+    game: { minBet: 5, maxBet: 250, betCap: 1_000, edge: 0.08, edgeRange: [0.02, 0.2], roundSeconds: 5 },
   }),
   blackjack: def({
     kind: 'blackjack', name: 'Blackjack Table', blurb: 'Reliable stakes. The favourite target of card counters.',
     category: 'games', w: 3, d: 3, height: 1.1, floors: ALL_PUBLIC, cost: 32_000, upgradeCost: [40_000, 95_000],
     upkeepPerHour: 90, prestige: 2, auraRadius: 5,
     seats: ring(5, 1.22, 1.12, -P * 0.42, P * 0.42), crew: [{ role: 'dealer', spot: { x: 0, z: -0.95, face: 0 } }],
-    game: { minBet: 25, maxBet: 1_000, betCap: 25_000, edge: 0.02, edgeRange: [0.005, 0.12], roundSeconds: 9 },
+    game: { minBet: 25, maxBet: 2_500, betCap: 25_000, edge: 0.02, edgeRange: [0.005, 0.12], roundSeconds: 9 },
   }),
   roulette: def({
     kind: 'roulette', name: 'Roulette Wheel', blurb: 'A crowd magnet with a high house edge.',
@@ -66,14 +66,14 @@ export const CATALOG: Record<BuildingKind, BuildingDef> = {
       { x: 1.75, z: 0, face: -P / 2 },
     ],
     crew: [{ role: 'dealer', spot: { x: -1.1, z: -1.05, face: 0 } }],
-    game: { minBet: 25, maxBet: 1_500, betCap: 30_000, edge: 0.053, edgeRange: [0.02, 0.16], roundSeconds: 13 },
+    game: { minBet: 25, maxBet: 3_000, betCap: 30_000, edge: 0.053, edgeRange: [0.02, 0.16], roundSeconds: 13 },
   }),
   poker: def({
     kind: 'poker', name: 'High-Stakes Poker', blurb: 'Players fight each other; the house rakes every pot.',
     category: 'games', w: 4, d: 3, height: 1.1, floors: ALL_PUBLIC, cost: 85_000, upgradeCost: [110_000, 240_000],
     upkeepPerHour: 160, prestige: 4, auraRadius: 6,
     seats: ring(6, 1.7, 1.12, -P * 0.68, P * 0.68), crew: [{ role: 'dealer', spot: { x: 0, z: -1.05, face: 0 } }],
-    game: { minBet: 200, maxBet: 5_000, betCap: 100_000, edge: 0.04, edgeRange: [0.01, 0.1], roundSeconds: 16 },
+    game: { minBet: 200, maxBet: 10_000, betCap: 100_000, edge: 0.04, edgeRange: [0.01, 0.1], roundSeconds: 16 },
   }),
   baccarat: def({
     kind: 'baccarat', name: 'Baccarat Salon Table', blurb: 'What whales come for. Huge swings in both directions.',
