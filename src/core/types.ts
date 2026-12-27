@@ -215,7 +215,7 @@ export interface GameState {
   events: ScheduledEvent[];
   /** Unlocked expansion wings by id. */
   wings: string[];
-  totals: { patrons: number; ejected: number; heistsRepelled: number; heistsLost: number; jackpots: number };
+  totals: { patrons: number; ejected: number; cheats: number; heistsRepelled: number; heistsLost: number; jackpots: number };
 }
 
 // ---------------------------------------------------------------- UI state (not saved)

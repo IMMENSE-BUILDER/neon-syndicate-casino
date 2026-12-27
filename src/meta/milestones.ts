@@ -31,7 +31,7 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: 'name', name: 'Make a Name', summary: 'Grow past the lobby and stop the cheats.', items: [
-      { id: 'cheats-3', title: 'Eye in the Sky', goal: 'Eject 3 cheats', reward: 40_000, progress: (s) => [s.totals.ejected, 3] },
+      { id: 'cheats-3', title: 'Eye in the Sky', goal: 'Eject 3 cheats', reward: 40_000, progress: (s) => [s.totals.cheats, 3] },
       { id: 'wing-1', title: 'New Wing', goal: 'Open an expansion wing', reward: 50_000, progress: (s) => [s.wings.length, 1] },
       { id: 'level-20', title: 'Refurbished', goal: 'Have 20 items at level 2 or above', reward: 60_000, progress: (s) => [atLevel(s, 2), 20] },
       starGoal('star-3-5', 'Talk of the Strip', 3.5, 100_000),

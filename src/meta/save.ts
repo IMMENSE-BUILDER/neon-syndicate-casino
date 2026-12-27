@@ -162,7 +162,7 @@ export function parseSave(json: string): GameState {
     };
   });
   const t = obj(r.totals, 'totals');
-  for (const k of Object.keys(s.totals) as (keyof GameState['totals'])[]) s.totals[k] = num(t[k], k, 0);
+  for (const k of Object.keys(s.totals) as (keyof GameState['totals'])[]) s.totals[k] = num(t[k] ?? 0, k, 0);
   s.nextId = Math.max(int(r.nextId, 'next id', 1), ...ids.map((i) => i + 1), ...s.events.map((x) => x.id + 1));
   return s;
 }

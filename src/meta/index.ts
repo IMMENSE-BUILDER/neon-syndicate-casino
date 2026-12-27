@@ -23,6 +23,7 @@ export class MetaSystem implements System {
     this.game = game;
     this.economy = new Economy(game);
     this.events = new EventSchedule(game);
+    game.bus.on('cheaterCaught', () => { game.state.totals.cheats++; });
     const soon = (): void => { this.sinceSave = Math.max(this.sinceSave, AUTOSAVE_SECONDS - 2); };
     for (const k of ['buildingPlaced', 'buildingRemoved', 'buildingUpgraded', 'staffHired', 'staffFired', 'wingUnlocked', 'vaultUpgraded', 'dayEnded', 'heistEnded'] as const) game.bus.on(k, soon);
   }

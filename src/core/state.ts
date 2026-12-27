@@ -54,7 +54,7 @@ export function emptyState(seed: number): GameState {
       heat: 0.1, rally: null, vaultUpgrades: { blastDoors: 0, lasers: 1, generator: 0, racks: 1 }, confiscated: 0,
     },
     events: [], wings: [],
-    totals: { patrons: 0, ejected: 0, heistsRepelled: 0, heistsLost: 0, jackpots: 0 },
+    totals: { patrons: 0, ejected: 0, cheats: 0, heistsRepelled: 0, heistsLost: 0, jackpots: 0 },
   };
 }
 

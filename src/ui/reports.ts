@@ -289,6 +289,6 @@ export class Reports {
 
 export const starSummary = (hud: Hud): HTMLElement => {
   const { totals, day, economy } = hud.game.state;
-  const rows: [string, string][] = [['Days run', String(day)], ['Guests welcomed', totals.patrons.toLocaleString('en-US')], ['Cheats ejected', String(totals.ejected)], ['Heists repelled', String(totals.heistsRepelled)], ['Vault', money(economy.vault)]];
+  const rows: [string, string][] = [['Days run', String(day)], ['Guests welcomed', totals.patrons.toLocaleString('en-US')], ['Cheats ejected', String(totals.cheats)], ['Heists repelled', String(totals.heistsRepelled)], ['Vault', money(economy.vault)]];
   return h('dl', { class: 'summary' }, ...rows.map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))));
 };
