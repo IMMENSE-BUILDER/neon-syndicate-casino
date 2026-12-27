@@ -317,11 +317,12 @@ export class Heist {
   private flee(game: Game, plan: HeistOps, i: Intruder, guards: Staff[], dt: number): void {
     const s = game.state;
     shootOnTheRun(game, i, guards);
-    if (this.advance(game, i, this.exit(plan, i), RUN * (i.loot ? 0.8 : 1.1), dt) !== 'arrived') return;
+    const exit = this.exit(plan, i);
+    if (this.advance(game, i, exit, RUN * (i.loot ? 0.8 : 1.1), dt) !== 'arrived') return;
     if (i.loot) {
       s.security.heist.stolen += i.loot;
       s.economy.today.theft = (s.economy.today.theft ?? 0) + i.loot;
-      this.tell(game, 'Cash stolen', `$${i.loot.toLocaleString()} left the building.`, 'danger', plan.entry);
+      this.tell(game, 'Cash stolen', `$${i.loot.toLocaleString()} left the building.`, 'danger', exit);
     }
     this.remove(game, i);
   }
