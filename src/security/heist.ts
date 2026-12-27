@@ -222,7 +222,7 @@ export class Heist {
     const s = game.state;
     const h = s.security.heist;
     plan.prep -= dt;
-    if (plan.prep <= 0 && plan.waves.length) { this.spawn(game, plan.waves.shift()!, plan.entry, 'raid'); plan.prep = 0.9; }
+    if (plan.prep <= 0 && plan.waves.length) { free.push(this.spawn(game, plan.waves.shift()!, plan.entry, 'raid')); plan.prep = 0.9; }
     if (!free.length) { if (!plan.waves.length) this.end(game, h.stolen === 0); return; }
     const guards = s.staff.filter((m) => m.role === 'guard' && standing(m));
     const worker = (['safecracker', 'boss', 'gunman'] as const).map((j) => free.find((i) => i.job === j)).find(Boolean)!;
