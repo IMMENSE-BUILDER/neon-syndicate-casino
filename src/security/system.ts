@@ -4,7 +4,7 @@ import { Cctv } from './cctv';
 import { Facility, heistHot } from './facility';
 import { Guards } from './guards';
 import { Heist } from './heist';
-import { opsOf } from './ops';
+import { opsOf, type HeistStyle } from './ops';
 
 /** CCTV, guards, lockdown and heists. Commands are listed in docs/ARCHITECTURE.md. */
 export class SecuritySystem implements System {
@@ -17,7 +17,11 @@ export class SecuritySystem implements System {
 
   init(game: Game): void {
     this.game = game;
-    opsOf(game.state);
+    // Saves from before crews had styles.
+    const ops = opsOf(game.state);
+    ops.smoke ??= [];
+    ops.lastStyle ??= null;
+    if (ops.heist) { ops.heist.style ??= 'assault'; ops.heist.flank ??= null; ops.heist.intel ??= false; ops.heist.bossDown ??= false; }
     this.facility.init(game);
     game.bus.on('eventStarted', ({ event }) => {
       if (event.kind === 'tipOff') this.heist.tipOff(game);
@@ -53,5 +57,5 @@ export class SecuritySystem implements System {
   rally(place: Place | null): void { this.game.state.security.rally = place; }
 
   /** Test hook: begin a heist now. */
-  startHeist(target?: 'vault' | 'cage'): boolean { return this.heist.start(this.game, target); }
+  startHeist(target?: 'vault' | 'cage', style?: HeistStyle): boolean { return this.heist.start(this.game, target, style); }
 }

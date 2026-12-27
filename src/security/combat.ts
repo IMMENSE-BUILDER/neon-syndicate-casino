@@ -4,7 +4,7 @@ import type { Intruder, Place, Staff } from '../core/types';
 import { inCover, lineOfFire } from './coverage';
 import { dist, face, go, placeOf, stop } from './movement';
 import { opsOf, type Fighter } from './ops';
-import { COMBAT } from './tuning';
+import { COMBAT, RALLY, SMOKE } from './tuning';
 
 export type Combatant = Staff | Intruder;
 
@@ -60,9 +60,24 @@ export function hurt(game: Game, a: Combatant, amount: number, flinch = true): v
   }
 }
 
+const braced = (game: Game, a: Combatant): boolean => {
+  const r = game.state.security.rally;
+  return a.type === 'staff' && !!r && dist(a, r) <= RALLY.radius;
+};
+
+/** Smoke between a guard and the crew spoils the shot. The crew comes with goggles. */
+const smoked = (game: Game, a: Place, b: Place): boolean => opsOf(game.state).smoke.some(({ at }) => {
+  if (at.floor !== a.floor) return false;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const k = Math.max(0, Math.min(1, ((at.x - a.x) * dx + (at.z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz)));
+  return Math.hypot(a.x + dx * k - at.x, a.z + dz * k - at.z) < SMOKE.radius;
+});
+
 function shoot(game: Game, a: Combatant, foe: Combatant, factor: number): void {
   const d = dist(a, foe);
-  const skill = a.type === 'staff' ? 0.36 + a.skill * 0.3 : (a.job === 'boss' ? 0.6 : 0.46) + game.state.security.heist.threat * 0.18;
+  const skill = a.type === 'staff' ? (COMBAT.guardAim + a.skill * 0.3) * (braced(game, a) ? RALLY.aim : 1) * (smoked(game, a, foe) ? SMOKE.aim : 1)
+    : ((a.job === 'boss' ? COMBAT.bossAim : COMBAT.crewAim) + game.state.security.heist.threat * 0.12) * (opsOf(game.state).heist?.bossDown ? 1 : COMBAT.bossAura);
   const chance = skill * factor * (1 - Math.max(0, d - 4) * 0.055) * (inCover(game, foe, a) ? COMBAT.coverFactor : 1);
   const hit = game.rng.chance(chance);
   const spread = hit ? 0.08 : 0.9;
@@ -70,7 +85,7 @@ function shoot(game: Game, a: Combatant, foe: Combatant, factor: number): void {
   const to = { floor: foe.floor, x: a.x + (foe.x - a.x) * over + game.rng.range(-spread, spread), z: a.z + (foe.z - a.z) * over + game.rng.range(-spread, spread) };
   game.bus.emit('shot', { from: placeOf(a), to, hit });
   fighter(game, a.id).flash = 0.14;
-  if (hit) hurt(game, foe, game.rng.range(...COMBAT.damage));
+  if (hit) hurt(game, foe, game.rng.range(...COMBAT.damage) * (braced(game, foe) ? RALLY.harm : 1));
 }
 
 /** Tick shared timers. Returns true while the fighter is flinching. */

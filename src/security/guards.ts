@@ -154,9 +154,12 @@ export class Guards {
       if (b) { const c = spotToWorld(b, { x: ((slot % 5) - 2) * 1.6, z: 3 + Math.floor(slot / 5) * 1.4, face: 0 }); return go2(c, 'Guarding the cage', h.entry); }
     }
     const near = this.nearest(g, foes);
-    const cutting = opsOf(s).cutting;
-    if (near && !cutting) return go2(near, 'Moving to contact');
-    const gate = cutting ?? (h?.entry && h.entry.x < 0 && h.target === 'vault' ? 'west' : 'east');
+    const cutting = opsOf(s).cutting ?? [];
+    if (near && !cutting.length) return go2(near, 'Moving to contact');
+    const known = !h || h.target === 'cage' ? ['east'] : h.style === 'pincer' && h.intel ? ['east', 'west'] : [h.entry.x < 0 ? 'west' : 'east'];
+    const gates = cutting.length ? cutting : known;
+    // Without orders a third of the squad hangs back at the inner door. A rally point commits everyone.
+    const gate = slot % 3 === 2 && !cutting.includes('north') ? 'north' : gates[(slot - Math.floor(slot / 3)) % gates.length];
     const spots = HOLD[gate];
     const look = { east: at('B1', [32, 21]), west: at('B1', [12, 21]), north: at('B1', [22, 15]) }[gate];
     return go2(at('B1', spots[slot % spots.length]), `Covering the ${gate} checkpoint`, look);

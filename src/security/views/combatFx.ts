@@ -3,6 +3,7 @@ import { cellToWorld, CHECKPOINTS, LANDMARKS } from '../../core/floors';
 import { buildingCentre } from '../../core/grid';
 import type { GameEvents, Place } from '../../core/types';
 import type { View, ViewContext } from '../../engine/view';
+import { dist } from '../movement';
 import { opsOf } from '../ops';
 import { CAMERA_HEIGHT } from '../tuning';
 import { Particles } from './particles';
@@ -118,7 +119,7 @@ export class CombatFxView implements View {
     const floor = game.ui.floor;
     for (const i of game.state.intruders) {
       if (i.floor !== floor || i.pose !== 'repair' || i.disguised || i.hp <= 0) continue;
-      const gate = i.task.startsWith('cutting') ? CHECKPOINTS.find((c) => c.id === opsOf(game.state).cutting) : undefined;
+      const gate = i.task.startsWith('cutting') ? CHECKPOINTS.find((c) => (opsOf(game.state).cutting ?? []).includes(c.id) && dist(i, cellToWorld('B1', c.cells[0].cx, c.cells[0].cz)) < 7) : undefined;
       if (!gate && !i.task.startsWith('cracking')) continue;
       const near = (gate ?? (i.task.endsWith('vault') ? LANDMARKS.vaultDoor : null))?.cells
         .map((c) => cellToWorld('B1', c.cx, c.cz)).sort((a, b) => Math.hypot(a.x - i.x, a.z - i.z) - Math.hypot(b.x - i.x, b.z - i.z))[0];

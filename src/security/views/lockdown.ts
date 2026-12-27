@@ -202,7 +202,7 @@ export class LockdownView implements View {
       g.armed = ease(g.armed, on ? 1 : 0, 2.5);
       g.door.visible = g.up > 0.01;
       g.door.position.y = (g.up - 1) * (SHUTTER_H + 0.08);
-      const heat = ops.cutting === g.id ? 1 - hp / full : 0;
+      const heat = ops.cutting?.includes(g.id) ? 1 - hp / full : 0;
       g.slats.emissive.setRGB(1, 0.28, 0.05);
       g.slats.emissiveIntensity = heat * 0.7;
       g.posts.children.forEach((c) => { if ((c as THREE.Mesh).material === this.laser) c.visible = g.armed > 0.05; });

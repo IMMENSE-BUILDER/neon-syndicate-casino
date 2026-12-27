@@ -8,13 +8,17 @@ import { BARRICADES, GENERATOR_DELAY, LASER_DPS, LASER_SLOW, LOCKDOWN, SHUTTER_H
 const LASER_PULSE = 0.25;
 export const heistHot = (game: Game): boolean => ['breach', 'looting', 'escape'].includes(game.state.security.heist.stage);
 
+/** Reach of the beams either side of a checkpoint. */
+const GRID = 1.7;
+
 /** Checkpoint whose grid this person is standing in. */
 export const gateAt = (i: { floor: FloorId; x: number; z: number }): string | null => {
   if (i.floor !== 'B1') return null;
   for (const c of CHECKPOINTS) {
     const a = cellToWorld('B1', c.cells[0].cx, c.cells[0].cz);
     const b = cellToWorld('B1', c.cells[c.cells.length - 1].cx, c.cells[c.cells.length - 1].cz);
-    if (i.x > a.x - 0.75 && i.x < b.x + 0.75 && i.z > a.z - 0.75 && i.z < b.z + 0.75) return c.id;
+    const [px, pz] = c.axis === 'x' ? [0.75, GRID] : [GRID, 0.75];
+    if (i.x > a.x - px && i.x < b.x + px && i.z > a.z - pz && i.z < b.z + pz) return c.id;
   }
   return null;
 };

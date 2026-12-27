@@ -33,7 +33,7 @@ export const DETECTOR_CHANCE = [0.35, 0.6, 0.85] as const;
 /** All indexed by vault upgrade level. */
 export const SHUTTER_HP = [60, 140, 250, 400] as const;
 export const VAULT_DOOR_HP = [100, 180, 300, 480] as const;
-export const LASER_DPS = [0, 10, 16, 23] as const;
+export const LASER_DPS = [0, 9, 13, 18] as const;
 export const LASER_SLOW = [1, 0.6, 0.48, 0.38] as const;
 export const GENERATOR_DELAY = [Infinity, 26, 12, 4] as const;
 export const RACK_SHARE = [1, 0.85, 0.7, 0.52] as const;
@@ -50,9 +50,21 @@ export const HEIST = {
   retry: 0.35,
   /** Fraction of the vault one person can carry. */
   bagShare: 0.07, bagMin: 60_000,
+  /** A casino's first crew is testing the waters and carries less. */
+  firstBag: 0.6,
+  /** Share of the crew left when the rest run for it, and once their boss is down. */
+  morale: 0.25, moraleNoBoss: 0.45,
 };
 
-export const COMBAT = { range: 11, damage: [13, 23] as const, coverFactor: 0.5 };
+/** Threat a crew needs before it tries each style. */
+export const STYLES = { assault: 0, tunnel: 0, smoke: 0.1, charges: 0.15, pincer: 0.3 } as const;
+export const SMOKE = { seconds: 22, radius: 2.6, aim: 0.5 };
+/** Shaped charge: seconds to set, shutter damage, and the blast behind the door. */
+export const CHARGE = { fuse: 2.6, damage: 55, radius: 3, hurt: 26 };
+/** Guards holding a rally point shoot straighter and take less harm. */
+export const RALLY = { radius: 4.5, aim: 1.1, harm: 0.88 };
+
+export const COMBAT = { guardAim: 0.32, crewAim: 0.59, bossAim: 0.71, bossAura: 1.12, range: 11, damage: [13, 23] as const, coverFactor: 0.5 };
 
 /** Ballistic barricades that rise out of the B1 floor while locked down. */
 export const BARRICADES: { cells: Cell[]; axis: 'x' | 'z' }[] = [

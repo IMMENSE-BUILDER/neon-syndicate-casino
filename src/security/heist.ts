@@ -3,11 +3,11 @@ import type { Game } from '../core/game';
 import { buildingCentre, spotToWorld } from '../core/grid';
 import { randomName } from '../core/state';
 import type { Building, HeistStage, Intruder, Place, Severity, Staff } from '../core/types';
-import { engage, shootOnTheRun, standing, tickFighter } from './combat';
+import { engage, hurt, shootOnTheRun, standing, tickFighter } from './combat';
 import { heistHot, type Facility } from './facility';
 import { at, dist, face, go, placeOf, stop } from './movement';
-import { opsOf, type HeistOps } from './ops';
-import { DETECTOR_CHANCE, HEIST, RACK_SECONDS, RACK_SHARE } from './tuning';
+import { opsOf, type HeistOps, type HeistStyle } from './ops';
+import { CHARGE, DETECTOR_CHANCE, HEIST, RACK_SECONDS, RACK_SHARE, SMOKE, STYLES } from './tuning';
 
 const RUN = 2.9;
 const FRONT: [number, number][] = [[17, 7], [17, 8], [19, 6], [19, 9], [20, 4], [21, 8], [18, 11], [22, 6], [20, 12], [23, 9]];
@@ -15,11 +15,20 @@ const PALLETS: [number, number][] = [[12, 7], [10, 5], [10, 10], [7, 4], [7, 11]
 const HIDEOUT: [number, number][] = [[40, 26], [35, 26]];
 const cell = (l: { floor: Place['floor']; cells: { cx: number; cz: number }[] }): Place => cellToWorld(l.floor, l.cells[0].cx, l.cells[0].cz);
 
+const INTEL: Record<HeistStyle, string> = {
+  assault: 'They will come straight through the B1 service door.',
+  tunnel: 'They are digging in through the storm drain. Hold the west checkpoint.',
+  smoke: 'They are bringing smoke. Hold back from the doors, or fight up close.',
+  charges: 'They have shaped charges. Keep guards clear of the blast doors.',
+  pincer: 'Two teams: one at the service door, one in the storm drain. Cover east and west.',
+};
+
 /** Runs one rival crew at a time, from casing the building to the getaway. */
 export class Heist {
   private gates = new Map<number, { version: number; gate: string | null; spot: Place; t: number }>();
-  private cutters = 0;
-  private cutNow: string | null = null;
+  private cutters: Record<string, number> = {};
+  private cutNow = new Set<string>();
+  private fuse: Record<string, number> = {};
 
   constructor(private facility: Facility) {}
 
@@ -63,7 +72,7 @@ export class Heist {
   }
 
   /** Send in two disguised saboteurs. Returns false when a heist is already running. */
-  start(game: Game, target?: 'vault' | 'cage'): boolean {
+  start(game: Game, target?: 'vault' | 'cage', forced?: HeistStyle): boolean {
     const s = game.state;
     const ops = opsOf(s);
     if (s.security.heist.stage !== 'none') return false;
@@ -71,10 +80,16 @@ export class Heist {
     const cage = cages.length && (target === 'cage' || (!target && s.economy.cageCash > 100_000 && game.rng.chance(0.3)) || s.economy.vault < HEIST.minLoot && s.economy.cageCash > s.economy.vault) ? game.rng.pick(cages) : null;
     const threat = s.security.heist.threat;
     const waves: HeistOps['waves'] = ['safecracker', 'boss'];
-    const gunmen = 3 + Math.round(threat * 5) - (cage ? 1 : 0);
+    const gunmen = 4 + Math.round(threat * 4) - (cage ? 1 : 0);
     for (let k = 0; k < gunmen; k++) waves.unshift('gunman');
     if (threat > 0.7) waves.push('safecracker');
+    const open = (Object.keys(STYLES) as HeistStyle[]).filter((k) => STYLES[k] <= threat && k !== ops.lastStyle);
+    const style: HeistStyle = cage ? 'assault' : forced ?? game.rng.pick(open);
+    if (!cage) ops.lastStyle = style;
+    if (style === 'charges') waves.shift();
+    if (style === 'pincer') waves.unshift('gunman');
     ops.heist = {
+      style, flank: style === 'pincer' ? cell(LANDMARKS.stormDrain) : null, intel: false, bossDown: false,
       target: cage ? 'cage' : 'vault', cageId: cage?.id ?? null, entry: cage ? cell(LANDMARKS.entrance) : cell(LANDMARKS.serviceDoor),
       powerCut: false, doorOpen: false, waves, prep: 0, lock: 90, crewSize: waves.length,
       startStake: cage ? s.economy.cageCash : s.economy.vault, work: {},
@@ -97,7 +112,7 @@ export class Heist {
     const s = game.state;
     const i: Intruder = {
       id: s.nextId++, type: 'intruder', name: randomName(game.rng), ...p, heading: Math.PI, pose: 'walk', look: game.rng.int(0, 1e9), path: [],
-      crewId: s.security.heist.crewId, job, hp: { saboteur: 70, gunman: 100, safecracker: 90, boss: 140 }[job] * (job === 'saboteur' ? 1 : 1 + s.security.heist.threat * 0.7), disguised: job === 'saboteur', loot: 0, task, targetId: null,
+      crewId: s.security.heist.crewId, job, hp: { saboteur: 70, gunman: 122, safecracker: 105, boss: 170 }[job] * (job === 'saboteur' ? 1 : 1 + s.security.heist.threat * 0.5), disguised: job === 'saboteur', loot: 0, task, targetId: null,
     };
     s.intruders.push(i);
     return i;
@@ -120,14 +135,15 @@ export class Heist {
     const plan = ops.heist;
     if (!plan) { this.stage(game, 'none'); return; }
     h.t += dt;
-    this.cutters = 0;
-    this.cutNow = null;
+    ops.smoke = ops.smoke.filter((k) => k.until > s.time);
+    this.cutters = {};
+    this.cutNow.clear();
     const crew = s.intruders.filter((i) => ops.removeAt[i.id] === undefined);
     const free = crew.filter((i) => standing(i) && !ops.escorts.some((e) => e.targetId === i.id && e.phase !== 'approach'));
     for (const i of free) if (i.loot === 0) this.takeBag(game, i);
     this.recoverBags(game);
     if (h.stage === 'recon') this.recon(game, plan, free, dt); else this.raid(game, plan, free, dt);
-    ops.cutting = this.cutNow;
+    ops.cutting = [...this.cutNow];
   }
 
   // ---------------------------------------------------------------- recon
@@ -149,6 +165,10 @@ export class Heist {
         if (s.security.lockdown && i.floor === 'B1') this.unmask(game, i, 'The lockdown sweep found someone who does not belong');
       }
       this.sabotage(game, plan, i, dt);
+    }
+    if (!plan.intel && opsOf(s).escorts.some((e) => e.targetType === 'intruder' && e.phase === 'walk')) {
+      plan.intel = true;
+      this.tell(game, 'Saboteur talked', plan.target === 'cage' ? 'The crew is after the cashier cage, through the front entrance.' : INTEL[plan.style], 'good');
     }
     const caught = free.length === 0;
     if (caught && !plan.powerCut && !plan.doorOpen) {
@@ -207,13 +227,14 @@ export class Heist {
   /** Recon is over: announce the raid and give the player time to react. */
   private mount(game: Game, plan: HeistOps, free: Intruder[]): void {
     const late = plan.target === 'vault' && !plan.doorOpen;
-    if (late) plan.entry = cell(LANDMARKS.stormDrain);
+    if (late || plan.style === 'tunnel') plan.entry = cell(LANDMARKS.stormDrain);
     plan.prep = HEIST.prep + (late ? 14 : 0);
     for (const i of free) { i.job = 'gunman'; i.disguised = false; i.task = 'raid'; stop(i); }
     plan.crewSize = plan.waves.length + free.length;
     this.stage(game, 'breach');
-    const where = plan.target === 'cage' ? 'at the front entrance, heading for the cage' : late ? 'cutting through the B1 storm drain' : 'at the B1 service door';
-    this.tell(game, 'Armed crew incoming', `${plan.waves.length} intruders ${where}. ${Math.round(plan.prep)} seconds. Sound the lockdown and rally your guards.`, 'danger', plan.entry);
+    const where = plan.target === 'cage' ? 'at the front entrance, heading for the cage' : plan.entry.x < 0 ? 'cutting through the B1 storm drain' : 'at the B1 service door';
+    const more = plan.flank && plan.entry.x > 0 ? (plan.intel ? ' A second team is in the storm drain.' : ' Noises in the storm drain too.') : '';
+    this.tell(game, 'Armed crew incoming', `${plan.waves.length} intruders ${where}.${more} ${Math.round(plan.prep)} seconds. Sound the lockdown and rally your guards.`, 'danger', plan.entry);
   }
 
   // ---------------------------------------------------------------- raid
@@ -222,11 +243,15 @@ export class Heist {
     const s = game.state;
     const h = s.security.heist;
     plan.prep -= dt;
-    if (plan.prep <= 0 && plan.waves.length) { free.push(this.spawn(game, plan.waves.shift()!, plan.entry, 'raid')); plan.prep = 0.9; }
+    if (plan.prep <= 0 && plan.waves.length) { free.push(this.spawn(game, plan.waves.shift()!, plan.flank && plan.waves.length % 2 ? plan.flank : plan.entry, 'raid')); plan.prep = 0.9; }
     if (!free.length) { if (!plan.waves.length) this.end(game, h.stolen === 0); return; }
     const guards = s.staff.filter((m) => m.role === 'guard' && standing(m));
     const worker = (['safecracker', 'boss', 'gunman'] as const).map((j) => free.find((i) => i.job === j)).find(Boolean)!;
-    if (h.stage === 'breach' && !plan.waves.length && (h.t > HEIST.breachLimit || free.length <= plan.crewSize * 0.25)) {
+    if (!plan.bossDown && !plan.waves.length && s.intruders.some((i) => i.job === 'boss' && i.crewId === h.crewId && !standing(i))) {
+      plan.bossDown = true;
+      this.tell(game, 'Crew boss down', 'The rest are rattled and shooting wide.', 'good');
+    }
+    if (h.stage === 'breach' && !plan.waves.length && (h.t > HEIST.breachLimit || free.length <= plan.crewSize * (plan.bossDown ? HEIST.moraleNoBoss : HEIST.morale))) {
       this.stage(game, 'escape');
       this.tell(game, 'Crew retreating', 'The survivors are running for the exit.', 'good', placeOf(free[0]));
     }
@@ -280,7 +305,7 @@ export class Heist {
     if (plan.work[i.id] < (cage ? 5 : RACK_SECONDS[racks])) return;
     plan.work[i.id] = 0;
     const pool = cage ? s.economy.cageCash : s.economy.vault;
-    const bag = cage ? plan.startStake / Math.max(4, plan.crewSize) * 1.2 : Math.max(HEIST.bagMin, plan.startStake * HEIST.bagShare) * RACK_SHARE[racks];
+    const bag = cage ? plan.startStake / Math.max(4, plan.crewSize) * 1.2 : Math.max(HEIST.bagMin, plan.startStake * HEIST.bagShare) * RACK_SHARE[racks] * (s.totals.heistsLost + s.totals.heistsRepelled ? 1 : HEIST.firstBag);
     const take = Math.floor(Math.min(pool, bag * (i.job === 'boss' ? 1.4 : 1)));
     if (take <= 0) { this.stage(game, 'escape'); return; }
     if (cage) s.economy.cageCash -= take; else s.economy.vault -= take;
@@ -291,7 +316,7 @@ export class Heist {
   private flee(game: Game, plan: HeistOps, i: Intruder, guards: Staff[], dt: number): void {
     const s = game.state;
     shootOnTheRun(game, i, guards);
-    if (this.advance(game, i, plan.entry, RUN * (i.loot ? 0.8 : 1.1), dt) !== 'arrived') return;
+    if (this.advance(game, i, this.exit(plan, i), RUN * (i.loot ? 0.8 : 1.1), dt) !== 'arrived') return;
     if (i.loot) {
       s.security.heist.stolen += i.loot;
       s.economy.today.theft = (s.economy.today.theft ?? 0) + i.loot;
@@ -299,6 +324,9 @@ export class Heist {
     }
     this.remove(game, i);
   }
+
+  /** A split crew leaves by both ways in. */
+  private exit(plan: HeistOps, i: Intruder): Place { return plan.flank && i.id % 2 ? plan.flank : plan.entry; }
 
   /** Move, and cut through any sealed checkpoint in the way. */
   private advance(game: Game, i: Intruder, goal: Place, speed: number, dt: number): 'moving' | 'arrived' {
@@ -317,21 +345,42 @@ export class Heist {
       if (known.t > 2) this.gates.delete(i.id);
       return 'moving';
     }
-    this.cutNow = known.gate;
+    this.cutNow.add(known.gate);
     if (dist(i, known.spot) > 1.7) { i.pose = 'run'; if (go(game, i, known.spot, v, dt, 'intruder') !== 'blocked') return 'moving'; }
     stop(i);
     const c = CHECKPOINTS.find((k) => k.id === known.gate)!;
     const mid = c.cells[Math.floor(c.cells.length / 2)];
     face(i, cellToWorld('B1', mid.cx, mid.cz), dt);
-    if (this.cutters >= 2) { i.pose = 'aim'; return 'moving'; }
-    this.cutters++;
+    const hands = (this.cutters[known.gate] = (this.cutters[known.gate] ?? 0) + 1);
+    if (hands > 2) { i.pose = 'aim'; return 'moving'; }
     i.pose = 'repair';
-    i.task = 'cutting through a blast door';
-    if (this.facility.damageShutter(game, known.gate, HEIST.cutRate * dt)) {
+    const door = cellToWorld('B1', mid.cx, mid.cz);
+    const plan = opsOf(game.state).heist;
+    if (plan?.style === 'smoke') this.screenOff(game, door);
+    let damage = HEIST.cutRate * dt;
+    if (plan?.style === 'charges') {
+      if (hands > 1) return 'moving';
+      i.task = 'setting a charge';
+      this.fuse[known.gate] = (this.fuse[known.gate] ?? 0) + dt;
+      if (this.fuse[known.gate] < CHARGE.fuse) return 'moving';
+      this.fuse[known.gate] = 0;
+      damage = CHARGE.damage;
+      game.bus.emit('explosion', { at: door });
+      for (const g of game.state.staff) if (g.role === 'guard' && dist(g, door) < CHARGE.radius) hurt(game, g, CHARGE.hurt);
+    } else i.task = 'cutting through a blast door';
+    if (this.facility.damageShutter(game, known.gate, damage)) {
       game.bus.emit('explosion', { at: cellToWorld('B1', mid.cx, mid.cz) });
       this.tell(game, 'Checkpoint breached', `The ${known.gate} blast door is down.`, 'danger', cellToWorld('B1', mid.cx, mid.cz));
     }
     return 'moving';
+  }
+
+  private screenOff(game: Game, at: Place): void {
+    const { smoke } = opsOf(game.state);
+    const live = smoke.find((k) => dist(k.at, at) < 1);
+    if (live) { live.until = Math.max(live.until, game.state.time + SMOKE.seconds / 2); return; }
+    smoke.push({ at, until: game.state.time + SMOKE.seconds });
+    this.tell(game, 'Smoke at the checkpoint', 'Guards firing through it will mostly miss.', 'warn', at);
   }
 
   private findGate(game: Game, i: Intruder, goal: Place): { gate: string | null; spot: Place } {
@@ -392,6 +441,8 @@ export class Heist {
     this.stage(game, 'none');
     ops.heist = null;
     ops.cutting = null;
+    ops.smoke = [];
+    this.fuse = {};
     ops.shutters = {};
     this.gates.clear();
     s.security.rally = null;

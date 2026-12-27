@@ -10,7 +10,16 @@ export interface Escort { targetId: number; targetType: 'patron' | 'intruder'; g
 
 export interface Fighter { cooldown: number; flinch: number; flash: number; spot: Place | null; reposition: number }
 
+/** How a crew goes about it. Cage jobs are always an `assault`. */
+export type HeistStyle = 'assault' | 'tunnel' | 'smoke' | 'charges' | 'pincer';
+
 export interface HeistOps {
+  style: HeistStyle;
+  /** Second way in, for a pincer. */
+  flank: Place | null;
+  /** The player knows the style because a captured saboteur talked. */
+  intel: boolean;
+  bossDown: boolean;
   target: 'vault' | 'cage';
   cageId: number | null;
   entry: Place;
@@ -41,8 +50,8 @@ export interface SecurityOps {
   fighters: Record<number, Fighter>;
   /** Remaining strength of each checkpoint shutter. */
   shutters: Record<string, number>;
-  /** Checkpoint the crew is working on. */
-  cutting: string | null;
+  /** Checkpoints the crew is working on. */
+  cutting: string[] | null;
   heist: HeistOps | null;
   nextHeistAt: number;
   bags: { id: number; at: Place; amount: number }[];
@@ -51,6 +60,9 @@ export interface SecurityOps {
   /** Detector and intruder pairs already checked. */
   screened: string[];
   tip: number;
+  /** Smoke screens hanging over a checkpoint. */
+  smoke: { at: Place; until: number }[];
+  lastStyle: HeistStyle | null;
   /** Time each downed intruder is taken away. */
   removeAt: Record<number, number>;
 }
@@ -61,5 +73,5 @@ declare module '../core/types' {
 
 export const opsOf = (s: GameState): SecurityOps => (s.security.ops ??= {
   watch: {}, score: {}, quietUntil: {}, guards: {}, escorts: [], fighters: {}, shutters: {}, cutting: null,
-  heist: null, nextHeistAt: -1, bags: [], generatorAt: {}, screened: [], tip: 0, removeAt: {},
+  heist: null, nextHeistAt: -1, bags: [], generatorAt: {}, screened: [], tip: 0, smoke: [], lastStyle: null, removeAt: {},
 });
