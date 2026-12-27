@@ -50,7 +50,7 @@ export function seat(game: Game, b: Building, n: number, tier: PatronTier, bankr
   return p;
 }
 
-const HONEST: Record<GameKind, number> = { slots: 0.3, blackjack: 0.44, roulette: 0.46, poker: 0.33, baccarat: 0.48 };
+const HONEST: Record<GameKind, number> = { slots: 0.2, blackjack: 0.44, roulette: 0.4, poker: 0.33, baccarat: 0.48 };
 
 /** One round: honest players win at the true odds, cheats win more and raise when they know. */
 export function deal(game: Game, p: Patron, rng: Rng): void {

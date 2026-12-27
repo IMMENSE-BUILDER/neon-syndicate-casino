@@ -4,7 +4,7 @@ import { ALERT } from './tuning';
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 
 /** Rounds an honest player ends ahead, by game. */
-const FAIR_WIN: Record<GameKind, number> = { slots: 0.3, blackjack: 0.45, roulette: 0.46, poker: 0.34, baccarat: 0.48 };
+const FAIR_WIN: Record<GameKind, number> = { slots: 0.2, blackjack: 0.44, roulette: 0.4, poker: 0.34, baccarat: 0.48 };
 
 export interface Evidence {
   /** 0..1 from play alone, before camera attention. */
