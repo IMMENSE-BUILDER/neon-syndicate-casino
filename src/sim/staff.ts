@@ -350,7 +350,7 @@ export class StaffOps {
     if (mem.stage === 3) {
       m.pose = 'carryTray';
       const p = ctx.patrons.get(mem.orders[0]);
-      if (!p || p.seat === null) { this.closeOrder(m, mem); return; }
+      if (!p || p.seat === null || ctx.pm.get(p.id)?.waiter !== m.id) { this.closeOrder(m, mem); return; }
       if (!this.move(m, dt, SPEED * 0.9)) return;
       facing(m, p);
       mem.stage = 4;
@@ -360,7 +360,7 @@ export class StaffOps {
     if (mem.t > 0) return;
     const p = ctx.patrons.get(mem.orders[0]);
     const table = p && p.seat !== null ? ctx.buildings.get(p.targetId ?? -1) : undefined;
-    if (p && table) this.patrons.serve(p, table.compDrinks, table, ctx.buildings.get(mem.bar ?? -1));
+    if (p && table && ctx.pm.get(p.id)?.waiter === m.id) this.patrons.serve(p, table.compDrinks, table, ctx.buildings.get(mem.bar ?? -1));
     this.closeOrder(m, mem);
   }
 

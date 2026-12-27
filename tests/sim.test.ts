@@ -3,7 +3,7 @@ import { CATALOG } from '../src/core/catalog';
 import { Game } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { starterState } from '../src/core/starter';
-import type { Building, GameKind, LedgerKey, Patron, StaffRole } from '../src/core/types';
+import type { Building, GameKind, LedgerKey, Patron, Staff, StaffRole } from '../src/core/types';
 import { createSimSystems, SimSystem } from '../src/sim';
 import { playHand, pokerPot, streakSuspicion } from '../src/sim/odds';
 
@@ -258,6 +258,24 @@ describe('loading a save', () => {
 });
 
 describe('staff', () => {
+  it('does not bill a guest whose order was cancelled by changing seats', () => {
+    const { g, sim } = make();
+    run(g, 60);
+    const delivery = (): Staff | undefined => g.state.staff.find((m) => m.role === 'waitress' && m.task.startsWith('Bringing'));
+    while (!delivery()) g.step(STEP);
+    const m = delivery()!;
+    const p = g.state.patrons.find((x) => x.id === sim.ctx.sm.get(m.id)!.orders[0])!;
+    const { targetId, seat } = p;
+    sim.patrons.release(p);
+    Object.assign(p, { targetId, seat, state: 'playing' });
+    g.building(targetId)!.seats[seat!] = p.id;
+    let served = false;
+    g.bus.on('drinkServed', ({ patron }) => { if (patron === p) served = true; });
+    g.step(STEP);
+    expect(sim.ctx.sm.get(m.id)!.orders).not.toContain(p.id);
+    expect(served).toBe(false);
+  });
+
   it('delivers comped and paid drinks, and cash to the vault', () => {
     const { g } = make(7, (x) => { for (const b of x.state.buildings) if (b.floor === '2F') b.compDrinks = true; });
     const drinks = { comped: 0, paid: 0 };
