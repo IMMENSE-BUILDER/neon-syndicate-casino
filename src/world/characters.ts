@@ -102,7 +102,8 @@ export class Characters {
       const seat = this.seatOf(a, byId);
       const fresh = b.floor !== a.floor || Math.hypot(a.x - b.x, a.z - b.z) > SNAP;
       if (fresh) { b.x = a.x; b.z = a.z; b.heading = a.heading; b.floor = a.floor; }
-      const k = 1 - Math.exp(-realDt * 13);
+      // Follows simulated time so bodies stay inside their click boxes at 3x speed.
+      const k = 1 - Math.exp(-Math.max(realDt, simDt) * 15);
       const dx = (seat.y ? seat.x : a.x) - b.x, dz = (seat.y ? seat.z : a.z) - b.z;
       b.x += dx * k; b.z += dz * k;
       const face = seat.face !== null && (seat.y > 0 || a.pose === 'play') ? seat.face : a.heading;

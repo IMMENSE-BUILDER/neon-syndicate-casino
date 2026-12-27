@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CATALOG } from '../src/core/catalog';
-import type { Building, BuildingKind } from '../src/core/types';
+import type { Building, BuildingKind, Patron } from '../src/core/types';
+import { roundNets } from '../src/world/furniture';
 import { model } from '../src/world/models';
 import { bricksFor } from '../src/world/shellVault';
 
@@ -40,5 +41,14 @@ describe('vault cash', () => {
     expect(bricksFor(1)).toBe(1);
     expect(bricksFor(5e6)).toBeGreaterThan(bricksFor(1e6));
     expect(bricksFor(1e12)).toBe(bricksFor(75e6));
+  });
+});
+
+describe('payout animation', () => {
+  it('uses what each seated patron actually won this round', () => {
+    const hand = (id: number, net: number, t: number, game = 'blackjack'): Patron => ({ id, history: [{ bet: 10, net, game, t }] }) as unknown as Patron;
+    const table = { kind: 'blackjack', seats: [1, null, 2, 3, 4, 5], round: { t: 1 } } as unknown as Building;
+    const patrons = [hand(1, 15, 99), hand(2, -10, 99), hand(3, 0, 99), hand(4, 40, 80), hand(5, 900, 99, 'slots')];
+    expect(roundNets(table, patrons, 100)).toEqual([15, 0, -10, 0, 0, 0]);
   });
 });
