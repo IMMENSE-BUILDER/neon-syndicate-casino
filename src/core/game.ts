@@ -101,7 +101,7 @@ export class Game {
   /** Move money from vault to cash (positive) or cash to vault (negative). */
   transferFromVault(amount: number): boolean {
     const e = this.state.economy;
-    if (amount > e.vault || -amount > e.cash) return this.reject('Not enough cash to move');
+    if (amount > e.vault || (amount < 0 && -amount > e.cash)) return this.reject('Not enough cash to move');
     e.vault -= amount;
     e.cash += amount;
     return true;

@@ -168,7 +168,7 @@ export interface SecurityState {
 
 export type LedgerKey =
   | 'gaming' | 'bar' | 'tips' | 'confiscation' | 'event' | 'sale'
-  | 'wages' | 'upkeep' | 'comps' | 'construction' | 'upgrades' | 'hiring' | 'repairs' | 'theft' | 'jackpots';
+  | 'wages' | 'upkeep' | 'comps' | 'construction' | 'upgrades' | 'hiring' | 'repairs' | 'theft' | 'jackpots' | 'interest';
 
 export interface DayReport { day: number; income: number; expense: number; net: number; stars: number; patrons: number; ledger: Partial<Record<LedgerKey, number>> }
 
@@ -187,6 +187,8 @@ export interface EconomyState {
   /** Milestone and research ids already earned. */
   milestones: string[];
   loan: number;
+  /** Game minutes spent with negative cash; drives receivership. */
+  overdraft: number;
 }
 
 export type EventKind = 'whaleBus' | 'pokerNight' | 'powerSurge' | 'tipOff';
@@ -213,7 +215,7 @@ export interface GameState {
   events: ScheduledEvent[];
   /** Unlocked expansion wings by id. */
   wings: string[];
-  totals: { patrons: number; ejected: number; heistsRepelled: number; heistsLost: number; jackpots: number };
+  totals: { patrons: number; ejected: number; cheats: number; heistsRepelled: number; heistsLost: number; jackpots: number };
 }
 
 // ---------------------------------------------------------------- UI state (not saved)

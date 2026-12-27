@@ -46,7 +46,7 @@ export function emptyState(seed: number): GameState {
   return {
     version: SAVE_VERSION, seed, nextId: 1, time: 0, day: 1, minute: 17 * 60, speed: 1,
     buildings: [], patrons: [], staff: [], intruders: [],
-    economy: { cash: 1_250_000, cageCash: 60_000, vault: 1_400_000, stars: 2.5, netPerMin: 0, today: {}, history: [], milestones: [], loan: 0 },
+    economy: { cash: 1_250_000, cageCash: 60_000, vault: 1_400_000, stars: 2.5, netPerMin: 0, today: {}, history: [], milestones: [], loan: 0, overdraft: 0 },
     security: {
       alerts: [], lockdown: false, lockdownCooldown: 0, power: { B1: true, '1F': true, '2F': true },
       vaultDoor: { hp: 100, maxHp: 100, open: 0 },
@@ -54,7 +54,7 @@ export function emptyState(seed: number): GameState {
       heat: 0.1, rally: null, vaultUpgrades: { blastDoors: 0, lasers: 1, generator: 0, racks: 1 }, confiscated: 0,
     },
     events: [], wings: [],
-    totals: { patrons: 0, ejected: 0, heistsRepelled: 0, heistsLost: 0, jackpots: 0 },
+    totals: { patrons: 0, ejected: 0, cheats: 0, heistsRepelled: 0, heistsLost: 0, jackpots: 0 },
   };
 }
 
