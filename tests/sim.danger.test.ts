@@ -181,6 +181,21 @@ describe('danger', () => {
     expect(m.carrying === load && m.task.startsWith('Guarding')).toBe(false);
   }, 20_000);
 
+  it('leaves the vault level alone during a cage raid', () => {
+    const { g, sim, sec } = full(21, undefended);
+    run(g, 100);
+    expect(sec.startHeist('cage')).toBe(true);
+    let raid = 0;
+    let raided = 0;
+    for (let i = 0; i < 30 * 400 && (i < 30 || g.state.security.heist.stage !== 'none'); i++) {
+      g.step(1 / 30);
+      if (g.state.security.heist.stage !== 'recon') raid++;
+      if (sim.ctx.alarm.vaultRaid) raided++;
+    }
+    expect(raid).toBeGreaterThan(300);
+    expect(raided).toBe(0);
+  }, 20_000);
+
   it('unsettles the floor during a lockdown, a blackout and an arrest', () => {
     const { g, sec } = full(7);
     run(g, 150);

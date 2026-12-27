@@ -59,7 +59,9 @@ export class Alarm {
       if (i.floor !== 'B1') upstairs = true;
     }
     this.hazards = this.hazards.filter((h) => h.until > now);
-    this.vaultRaid = !upstairs && ['breach', 'looting', 'escape'].includes(state.security.heist.stage);
+    // The target is security's own note, so without it any raid counts as a vault raid.
+    const { ops, heist } = state.security;
+    this.vaultRaid = !upstairs && ops?.heist?.target !== 'cage' && ['breach', 'looting', 'escape'].includes(heist.stage);
     this.unsafe.clear();
     if (this.hazards.length) for (const b of state.buildings) if (CATALOG[b.kind].seats.length && this.threat(buildingCentre(b))) this.unsafe.add(b.id);
   }
