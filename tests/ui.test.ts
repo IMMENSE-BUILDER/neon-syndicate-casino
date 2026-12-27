@@ -47,8 +47,8 @@ describe('feed', () => {
 
 describe('preferences', () => {
   it('ignores bad values', () => {
-    const p = readPrefs('{"glow":"yes","guideDone":true,"audio":{"master":9,"music":0.2,"muted":true}}');
-    expect(p).toMatchObject({ glow: true, guideDone: true, audio: { master: 0.8, music: 0.2, muted: true } });
+    const p = readPrefs('{"glow":"yes","guideDone":true,"lessons":["raid",4],"audio":{"master":9,"music":0.2,"muted":true}}');
+    expect(p).toMatchObject({ glow: true, guideDone: true, lessons: ['raid'], audio: { master: 0.8, music: 0.2, muted: true } });
     expect(readPrefs('{bad').audio.master).toBe(0.8);
     expect(readPrefs('null').glow).toBe(true);
   });
