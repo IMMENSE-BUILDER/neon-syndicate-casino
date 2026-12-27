@@ -4,7 +4,7 @@ import { placementError } from '../core/grid';
 import { DAY_END, DAY_START, emptyState, isIncome, SAVE_VERSION, staffSpawn } from '../core/state';
 import { FLOORS, type Building, type FloorId, type GameState, type LedgerKey, type ScheduledEvent, type Staff } from '../core/types';
 import type {} from '../security/ops';
-import type { GuestRecord } from '../sim/guests';
+import { savedGuestBook, type GuestRecord } from '../sim/guests';
 import { MILESTONES } from './milestones';
 
 export const SAVE_KEY = 'neon-syndicate.save';
@@ -23,6 +23,7 @@ export function snapshot(s: GameState): GameState {
     ...s,
     speed: s.speed || 1,
     patrons: [],
+    guestBook: savedGuestBook(s),
     intruders: [],
     buildings: s.buildings.map((b) => ({ ...b, seats: b.seats.map(() => null), round: { phase: 'idle', t: 0, duration: 0, seed: 0, jackpot: false } })),
     staff: s.staff.map((m) => ({ ...m, path: [], targetId: null, carrying: 0, hp: 100, pose: 'idle', task: 'Reporting for duty' })),
