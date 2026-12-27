@@ -3,7 +3,7 @@ import { createGame } from '../src/createGame';
 import { cellToWorld } from '../src/core/floors';
 import { starterState } from '../src/core/starter';
 import type { GameEvents, GameState, Intruder } from '../src/core/types';
-import { shootOnTheRun, type Combatant } from '../src/security/combat';
+import { shootOnTheRun, stance, type Combatant } from '../src/security/combat';
 import type { HeistStyle } from '../src/security/ops';
 import type { SecuritySystem } from '../src/security/system';
 import { STYLES } from '../src/security/tuning';
@@ -96,7 +96,11 @@ describe('crew styles', () => {
       Object.assign(g, cellToWorld('B1', 20, 21), { skill: 0.5 });
       const foe = { id: 9_999, type: 'intruder', job: 'gunman', hp: 1e9, ...cellToWorld('B1', 26, 21), path: [], loot: 0 } as unknown as Combatant;
       if (smoke) s.security.ops!.smoke.push({ at: cellToWorld('B1', 23, 21), until: 1e9 });
-      if (rally) s.security.rally = cellToWorld('B1', 20, 21);
+      if (rally) {
+        q.sec.startHeist('vault', 'tunnel');
+        s.security.ops!.heist!.entry = cellToWorld('B1', 0, 25);
+        s.security.rally = cellToWorld('B1', 19, 21);
+      }
       let n = 0;
       q.game.bus.on('shot', (e) => { if (e.hit) n++; });
       for (let k = 0; k < 3_000; k++) { s.security.ops!.fighters[g.id] = { cooldown: 0, flinch: 0, flash: 0, spot: null, reposition: 0 }; shootOnTheRun(q.game, g, [foe]); }
@@ -168,8 +172,73 @@ describe('crew styles', () => {
   }, 20_000);
 });
 
+describe('cage raids', () => {
+  it('empty the notes and drawers, never more than was there', () => {
+    const r = rig(41, (s) => { setGuards(s, 0); s.economy.cageCash = 20_000; });
+    const e = r.game.state.economy;
+    const { charge } = r.game;
+    let spent = 0;
+    r.game.charge = (key, n) => { spent += n; charge.call(r.game, key, n); };
+    const before = e.cash + e.cageCash;
+    const { vault } = e;
+    r.sec.startHeist('cage');
+    expect(r.run(700, () => r.game.state.security.heist.stage === 'none')).toBe(true);
+    const { stolen } = r.game.state.security.heist;
+    expect(stolen).toBeGreaterThan(50_000);
+    expect(stolen).toBeLessThan(before * 0.3);
+    expect(e.vault).toBe(vault);
+    expect(e.cash + e.cageCash).toBeCloseTo(before - stolen - spent, 0);
+  }, 20_000);
+
+  it('come up now and then, but never first', () => {
+    const count = (first: boolean): number => Array.from({ length: 40 }, (_, seed) => {
+      const r = rig(seed);
+      if (!first) r.game.state.security.ops!.lastRaidAt = 0;
+      r.sec.startHeist();
+      return r.game.state.security.ops!.heist!.target === 'cage';
+    }).filter(Boolean).length;
+    expect(count(true)).toBe(0);
+    expect(count(false)).toBeGreaterThan(3);
+    expect(count(false)).toBeLessThan(20);
+  });
+});
+
+describe('rally points', () => {
+  const at = (style: HeistStyle, cell: [number, number]): number => {
+    const r = rig(41, (s) => setGuards(s, 0));
+    r.sec.startHeist('vault', style);
+    r.sec.rally(cellToWorld('B1', ...cell));
+    const heist = r.game.state.security.ops!.heist!;
+    if (style === 'tunnel') heist.entry = cellToWorld('B1', 0, 25);
+    return stance(r.game).aim;
+  };
+  const EAST: [number, number] = [28, 21];
+  const WEST: [number, number] = [16, 21];
+  const HALL: [number, number] = [22, 20];
+
+  it('reward covering the side the crew comes from', () => {
+    for (const style of ['assault', 'smoke', 'charges'] as const) {
+      expect(at(style, EAST)).toBeGreaterThan(1);
+      expect(at(style, WEST)).toBeLessThan(1);
+      expect(at(style, HALL)).toBeLessThan(1);
+    }
+    expect(at('tunnel', WEST)).toBeGreaterThan(1);
+    expect(at('tunnel', EAST)).toBeLessThan(1);
+    expect(at('pincer', HALL)).toBeGreaterThan(1);
+    expect(at('pincer', EAST)).toBeLessThan(1);
+    expect(at('assault', [19, 8])).toBe(1);
+  });
+
+  it('are suggested in the raid warning', () => {
+    const say = (style: HeistStyle): string => { const r = rig(41, (s) => setGuards(s, 0)); breach(r, style); return r.log.find((n) => n.title === 'Armed crew incoming')!.body!; };
+    expect(say('assault')).toContain('at the east checkpoint');
+    expect(say('tunnel')).toContain('at the west checkpoint');
+    expect(say('pincer')).toContain('between the east and west checkpoints');
+  });
+});
+
 describe('balance with the full simulation', () => {
-  interface Setup { lock?: boolean; guards?: number; up?: 0 | 1 | 2 | 3; rally?: [number, number] }
+  interface Setup { lock?: boolean; guards?: number; up?: 0 | 1 | 2 | 3; rally?: 'right' | 'wrong' | 'office' }
   const wins = (o: Setup): number => {
     let won = 0;
     for (let seed = 100; seed < 116; seed++) {
@@ -188,7 +257,11 @@ describe('balance with the full simulation', () => {
         g.step(1 / 30);
         if (!fought || s.security.heist.stage !== 'breach' || s.security.lockdown) continue;
         if (o.lock) sec.setLockdown(true);
-        if (o.rally && !s.security.rally) sec.rally(cellToWorld('B1', ...o.rally));
+        if (o.rally && !s.security.rally) {
+          const plan = s.security.ops!.heist!;
+          const east = plan.entry.x > 0 === (o.rally === 'right');
+          sec.rally(cellToWorld('B1', ...(o.rally === 'office' ? [38, 6] : plan.flank ? (o.rally === 'right' ? [22, 20] : [16, 21]) : east ? [28, 21] : [16, 21]) as [number, number]));
+        }
       }
       expect(end).not.toBeNull();
       if (!fought) continue;
@@ -201,8 +274,10 @@ describe('balance with the full simulation', () => {
     const lock = wins({ lock: true });
     expect(wins({})).toBeLessThan(lock);
     expect(wins({ lock: true, guards: 3 })).toBeLessThan(lock);
-    expect(wins({ lock: true, rally: [38, 6] })).toBeLessThan(lock);
+    expect(wins({ lock: true, rally: 'office' })).toBeLessThan(lock);
     expect(wins({ lock: true, guards: 7, up: 2 })).toBeGreaterThan(lock);
-    expect(wins({ lock: true, rally: [26, 21] })).toBeGreaterThanOrEqual(lock);
+    const right = wins({ lock: true, rally: 'right' });
+    expect(right).toBeGreaterThanOrEqual(lock);
+    expect(wins({ lock: true, rally: 'wrong' })).toBeLessThan(right);
   }, 240_000);
 });

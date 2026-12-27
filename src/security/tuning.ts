@@ -57,6 +57,8 @@ export const HEIST = {
   bagShare: 0.04, bagMin: 30_000,
   /** A casino's first crew is testing the waters and carries less. */
   firstBag: 0.6,
+  /** Chance that a raid after the first goes for the cage, the share of operating cash in its drawers, and one bag's share of the drawers. */
+  cageChance: 0.25, drawers: 0.25, cageShare: 0.16,
   /** Share of the crew left when the rest run for it, and once their boss is down. */
   morale: 0.25, moraleNoBoss: 0.45,
 };
@@ -66,8 +68,14 @@ export const STYLES = { assault: 0, tunnel: 0, smoke: 0.1, charges: 0.15, pincer
 export const SMOKE = { seconds: 22, radius: 2.6, aim: 0.5 };
 /** Shaped charge: seconds to set, shutter damage, and the blast behind the door. */
 export const CHARGE = { fuse: 2.6, damage: 55, radius: 3, hurt: 26 };
-/** Guards holding a rally point shoot straighter and take less harm. */
-export const RALLY = { radius: 4.5, aim: 1.1, harm: 0.88 };
+/**
+ * A squad rallied within `reach` of the way in is `ready` for it. Against a pincer the hall between both doors counts.
+ * One waiting in front of the wrong door is `caught`.
+ */
+export const RALLY = {
+  radius: 4.5, reach: 8, between: 11,
+  ready: { aim: 1.15, harm: 0.85 }, caught: { aim: 0.8, harm: 1.15 }, plain: { aim: 1, harm: 1 },
+};
 
 export const COMBAT = { guardAim: 0.32, crewAim: 0.59, bossAim: 0.71, bossAura: 1.12, range: 11, damage: [13, 23] as const, coverFactor: 0.5 };
 

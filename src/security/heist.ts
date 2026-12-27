@@ -34,6 +34,9 @@ export class Heist {
 
   // ---------------------------------------------------------------- planning
 
+  /** Money within reach at the cages: notes waiting for a courier, and part of the operating cash. */
+  private drawers(game: Game): number { return game.state.economy.cageCash + Math.max(0, game.state.economy.cash) * HEIST.drawers; }
+
   stake(game: Game): number { return game.state.economy.vault + game.state.economy.cageCash; }
 
   private assess(dt: number, game: Game): void {
@@ -78,7 +81,7 @@ export class Heist {
     const ops = opsOf(s);
     if (s.security.heist.stage !== 'none') return false;
     const cages = s.buildings.filter((b) => b.kind === 'cashier' && b.floor === '1F');
-    const cage = cages.length && (target === 'cage' || (!target && s.economy.cageCash > 100_000 && game.rng.chance(0.3)) || s.economy.vault < HEIST.minLoot && s.economy.cageCash > s.economy.vault) ? game.rng.pick(cages) : null;
+    const cage = cages.length && (target === 'cage' || (!target && ops.lastRaidAt !== null && game.rng.chance(HEIST.cageChance)) || s.economy.vault < HEIST.minLoot && s.economy.cageCash > s.economy.vault) ? game.rng.pick(cages) : null;
     const threat = s.security.heist.threat;
     const waves: HeistOps['waves'] = ['safecracker', 'boss'];
     const gunmen = 4 + Math.round(threat * 4) - (cage ? 1 : 0);
@@ -93,7 +96,7 @@ export class Heist {
       style, flank: style === 'pincer' ? cell(LANDMARKS.stormDrain) : null, intel: false, bossDown: false,
       target: cage ? 'cage' : 'vault', cageId: cage?.id ?? null, entry: cage ? cell(LANDMARKS.entrance) : cell(LANDMARKS.serviceDoor),
       powerCut: false, doorOpen: false, waves, prep: 0, lock: 90, crewSize: waves.length,
-      startStake: cage ? s.economy.cageCash : s.economy.vault, work: {},
+      startStake: cage ? this.drawers(game) : s.economy.vault, work: {},
     };
     ops.tip = 0;
     ops.screened = [];
@@ -235,7 +238,7 @@ export class Heist {
     this.stage(game, 'breach');
     const where = plan.target === 'cage' ? 'at the front entrance, heading for the cage' : plan.entry.x < 0 ? 'cutting through the B1 storm drain' : 'at the B1 service door';
     const more = plan.flank && plan.entry.x > 0 ? (plan.intel ? ' A second team is in the storm drain.' : ' Noises in the storm drain too.') : '';
-    this.tell(game, 'Armed crew incoming', `${plan.waves.length} intruders ${where}.${more} ${Math.round(plan.prep)} seconds. Sound the lockdown and rally your guards.`, 'danger', plan.entry);
+    this.tell(game, 'Armed crew incoming', `${plan.waves.length} intruders ${where}.${more} ${Math.round(plan.prep)} seconds. Sound the lockdown and rally your guards ${plan.target === 'cage' ? 'at the cage' : plan.flank ? 'between the east and west checkpoints' : plan.entry.x < 0 ? 'at the west checkpoint' : 'at the east checkpoint'}.`, 'danger', plan.entry);
   }
 
   // ---------------------------------------------------------------- raid
@@ -305,11 +308,15 @@ export class Heist {
     const racks = s.security.vaultUpgrades.racks;
     if (plan.work[i.id] < (cage ? 5 : RACK_SECONDS[racks])) return;
     plan.work[i.id] = 0;
-    const pool = cage ? s.economy.cageCash : s.economy.vault;
-    const bag = cage ? plan.startStake / Math.max(4, plan.crewSize) * 1.2 : Math.max(HEIST.bagMin, plan.startStake * HEIST.bagShare) * RACK_SHARE[racks] * (s.totals.heistsLost + s.totals.heistsRepelled ? 1 : HEIST.firstBag);
+    const pool = cage ? this.drawers(game) : s.economy.vault;
+    const bag = (cage ? plan.startStake * HEIST.cageShare : Math.max(HEIST.bagMin, plan.startStake * HEIST.bagShare) * RACK_SHARE[racks]) * (s.totals.heistsLost + s.totals.heistsRepelled ? 1 : HEIST.firstBag);
     const take = Math.floor(Math.min(pool, bag * (i.job === 'boss' ? 1.4 : 1)));
     if (take <= 0) { this.stage(game, 'escape'); return; }
-    if (cage) s.economy.cageCash -= take; else s.economy.vault -= take;
+    if (cage) {
+      const notes = Math.min(take, s.economy.cageCash);
+      s.economy.cageCash -= notes;
+      s.economy.cash -= take - notes;
+    } else s.economy.vault -= take;
     i.loot = take;
     i.task = 'escaping with cash';
   }
