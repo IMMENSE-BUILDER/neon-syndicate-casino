@@ -37,6 +37,16 @@ describe('crew styles', () => {
     expect(plan.flank!.x).toBeLessThan(0);
   });
 
+  it('points each theft alert at the exit that crew member used', () => {
+    const r = rig(41, (s) => setGuards(s, 0));
+    const exits: number[] = [];
+    r.game.bus.on('notify', (n) => { if (n.title === 'Cash stolen') exits.push(n.place!.x); });
+    breach(r, 'pincer');
+    expect(r.run(700, () => r.game.state.security.heist.stage === 'none')).toBe(true);
+    expect(exits.some((x) => x < 0)).toBe(true);
+    expect(exits.some((x) => x > 0)).toBe(true);
+  }, 20_000);
+
   it('digs in from the west with a tunnel', () => {
     const r = rig(41, (s) => setGuards(s, 0));
     breach(r, 'tunnel');
