@@ -53,7 +53,7 @@ export function createGuide(hud: Hud): Widget {
     setAttr(el, 'hidden', true);
     if (lesson) hud.prefs.lessons.push(lesson.id); else hud.prefs.guideDone = true;
     hud.savePrefs();
-    // A raid can interrupt the opening guide, which then picks up where it stopped.
+    // A lesson can interrupt the opening guide, which then picks up where it stopped.
     const back = lesson && resume >= 0 ? resume : -1;
     lesson = null;
     resume = -1;
@@ -90,7 +90,7 @@ export function createGuide(hud: Hud): Widget {
     el,
     tick() {
       const due = LESSONS.find((l) => !hud.prefs.lessons.includes(l.id) && l.when(hud));
-      if (due && due !== lesson && (at < 0 || due.id === 'raid')) teach(due);
+      if (due && due !== lesson && (!lesson || due.id === 'raid')) teach(due);
       if (lesson?.over(hud)) { go(steps.length); return; }
       if (at >= 0 && steps[at].done?.(hud, marks)) go(at + 1);
     },
