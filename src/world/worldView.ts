@@ -1,5 +1,6 @@
+import { CATALOG } from '../core/catalog';
 import { PLANS } from '../core/floors';
-import { FLOORS, type Agent, type FloorId } from '../core/types';
+import { FLOORS, type Agent, type BuildingKind, type FloorId } from '../core/types';
 import type { View, ViewContext } from '../engine/view';
 import { Characters } from './characters';
 import { Effects } from './effects';
@@ -8,6 +9,7 @@ import { Ghost, Rings } from './ghost';
 import { LightField, type Splat } from './lightfield';
 import { Lighting } from './lighting';
 import { Materials } from './material';
+import { model } from './models';
 import * as THREE from 'three';
 import type { Shell } from './shell';
 import { MainShell } from './shellMain';
@@ -28,6 +30,9 @@ export class WorldView implements View {
   private backdrop: { group: THREE.Group; key: string } | null = null;
   private lighting: Lighting;
   private lit = new Set<FloorId>();
+  private warmed = false;
+  private pending = (Object.keys(CATALOG) as BuildingKind[]).flatMap((k) => ([1, 2, 3] as const).map((l) => [k, l] as const));
+  private frame = 0;
 
   constructor(private ctx: ViewContext) {
     const { game, stage, rig } = ctx;
@@ -58,7 +63,29 @@ export class WorldView implements View {
 
   private agents(): Agent[] { const s = this.ctx.game.state; return [...s.patrons, ...s.staff, ...s.intruders]; }
 
+  /** Uploads and compiles the other floors during loading, so the first visit does not stall. */
+  private warm(): void {
+    this.warmed = true;
+    const { game, stage, rig } = this.ctx;
+    for (const f of FLOORS) {
+      this.shells[f].syncWings(game.state);
+      // A long step settles the cutaway walls before anything is shown.
+      this.shells[f].update(1, rig.yaw, [], game.state);
+      if (f === game.ui.floor) continue;
+      stage.setFloor(f);
+      this.furniture[f].sync(game.state.buildings);
+      this.furniture[f].update(0, 0, true);
+      if (f === '2F') this.syncBackdrop();
+      this.lighting.update(0, f);
+      stage.render(0);
+    }
+    this.lighting.reset();
+  }
+
   update(dt: number, simDt: number): void {
+    if (!this.warmed) this.warm();
+    // Build the rest of the catalogue a little at a time, ready for the build menu.
+    if (++this.frame % 6 === 0) { const next = this.pending.shift(); if (next) model(...next); }
     const { game, stage, rig } = this.ctx;
     const floor = game.ui.floor;
     const u = this.mats.uniforms;

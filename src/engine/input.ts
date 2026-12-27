@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CATALOG } from '../core/catalog';
-import { PLANS, worldToCell } from '../core/floors';
+import { worldToCell } from '../core/floors';
 import { Game } from '../core/game';
 import { buildingCentre, footprint } from '../core/grid';
 import type { Place, Rot, Selection } from '../core/types';
@@ -155,4 +155,8 @@ export class Input {
   }
 }
 
-export const floorHome = (floor: Place['floor']): number => Math.max(PLANS[floor].w, PLANS[floor].d) * 0.62;
+/** Opening view of each floor: shifted towards the far walls so the rooms behind them clear the top bar. */
+const HOME: Record<Place['floor'], { x: number; z: number; size: number }> = {
+  '1F': { x: -2.5, z: -2.5, size: 34 }, '2F': { x: -3, z: -3, size: 29 }, B1: { x: -1.5, z: -1.5, size: 31 },
+};
+export const floorHome = (floor: Place['floor']): { x: number; z: number; size: number } => HOME[floor];

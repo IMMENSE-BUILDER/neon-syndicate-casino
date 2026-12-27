@@ -133,8 +133,18 @@ export class Rounds {
     }
     if (b.kind === 'baccarat') this.pickSides(players);
     if (live < (b.kind === 'poker' ? 2 : 1)) { this.abort(b); return; }
+    if (b.kind === 'poker') this.agreeAnte(b, players);
     Object.assign(b.round, { phase: 'playing', t: 0, duration: (b.round.duration / SPLIT.betting) * SPLIT.playing });
     this.ctx.game.bus.emit('roundStart', { building: b });
+  }
+
+  /** Everyone at a poker table antes the same amount, fixed when the cards go out. */
+  private agreeAnte(b: Building, players: Patron[]): void {
+    const { pm } = this.ctx;
+    const live = players.filter((p) => pm.get(p.id)!.bet > 0);
+    const mean = live.reduce((n, p) => n + pm.get(p.id)!.bet, 0) / live.length;
+    const ante = Math.max(b.minBet, Math.min(roundBet(mean), b.maxBet, ...live.map((p) => Math.floor(p.bankroll))));
+    for (const p of live) pm.get(p.id)!.bet = ante;
   }
 
   /** Baccarat players like to bet against each other, so most join the lighter side. */
@@ -179,15 +189,13 @@ export class Rounds {
     const live = this.players(b).filter((p) => ctx.pm.get(p.id)!.bet > 0);
     const results: { p: Patron; bet: number; net: number; jackpot: boolean }[] = [];
     if (game === 'poker') {
-      if (live.length >= 2) {
-        const wants = live.map((p) => ctx.pm.get(p.id)!.bet);
-        const stake = Math.max(b.minBet, Math.min(roundBet(wants.reduce((s, v) => s + v, 0) / wants.length), b.maxBet, ...live.map((p) => Math.floor(p.bankroll))));
-        const weights = live.map((p) => {
-          const m = ctx.pm.get(p.id)!;
-          return p.tier === 'cheater' && m.hot > 0 ? 2.4 : 0.8 + 0.4 * trait(p.look, 9);
-        });
-        pokerPot(stake, weights, b.houseEdge, ctx.rng).forEach((net, i) => results.push({ p: live[i], bet: stake, net, jackpot: false }));
-      }
+      if (live.length < 2) { this.abort(b); return; }
+      const stake = ctx.pm.get(live[0].id)!.bet;
+      const weights = live.map((p) => {
+        const m = ctx.pm.get(p.id)!;
+        return p.tier === 'cheater' && m.hot > 0 ? 2.4 : 0.8 + 0.4 * trait(p.look, 9);
+      });
+      pokerPot(stake, weights, b.houseEdge, ctx.rng).forEach((net, i) => results.push({ p: live[i], bet: stake, net, jackpot: false }));
     } else {
       const coup = game === 'baccarat' ? dealCoup(ctx.rng) : null;
       for (const p of live) {
