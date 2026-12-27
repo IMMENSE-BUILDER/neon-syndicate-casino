@@ -17,6 +17,9 @@ export function createCctvCard(hud: Hud): Widget {
   const feed = new CctvFeed(hud.ctx.stage);
   let last = 0;
   let endedAt = 0;
+  /** Win rate when each alert was raised, so the card keeps showing what triggered it. */
+  const streakAt = new Map<number, number>();
+  game.bus.on('cctvAlert', ({ alert }) => { const p = game.agent(alert.patronId); if (p?.type === 'patron') streakAt.set(alert.id, winRate(p)); });
   let shown = 0;
   const line = (label: string): { el: HTMLElement; dt: HTMLElement; dd: HTMLElement } => { const dt = h('dt', {}, label); const dd = h('dd'); return { el: h('div', {}, dt, dd), dt, dd }; };
   const threat = line('Threat detected');
@@ -67,7 +70,7 @@ export function createCctvCard(hud: Hud): Widget {
       const over = a.status !== 'open' && a.status !== 'dispatched';
       setText(threat.dd, a.reason);
       setAttr(threat.dd, 'title', a.reason);
-      setText(streak.dd, p ? percent(winRate(p)) : 'No longer playing');
+      setText(streak.dd, streakAt.has(a.id) ? percent(streakAt.get(a.id)!) : p ? percent(winRate(p)) : 'Unknown');
       const place = p ?? (game.building(a.buildingId) ? buildingCentre(game.building(a.buildingId)!) : null);
       const level = a.confidence > 0.75 ? 'High' : a.confidence > 0.45 ? 'Medium' : 'Low';
       setText(risk.dd, `${level}${place ? ` (sector ${sector(place)})` : ''}`);
