@@ -61,7 +61,7 @@ export class StaffOps {
     for (const m of this.ctx.staff.values()) {
       const mem = this.ctx.sm.get(m.id);
       if (!mem || (mem.at !== b.id && m.targetId !== b.id && mem.bar !== b.id && mem.job !== `b${b.id}`)) continue;
-      if (m.role === 'courier' && m.carrying > 0) { mem.at = null; continue; }
+      if (m.role === 'courier' && m.carrying > 0) { mem.at = null; m.targetId = null; continue; }
       this.drop(m);
       this.relax(m, mem);
     }
