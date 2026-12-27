@@ -58,6 +58,7 @@ export class Patrons {
       p.targetId = null;
       if (b?.kind === 'cashier') m.reason = 'tired';
       if (p.state === 'leaving') { m.reason = 'tired'; m.cashedOut = true; }
+      if (p.scared) { this.fear.resume(p, m); continue; }
       this.think(p, 0.5 + ctx.rng.next() * 2);
     }
     for (const b of ctx.state.buildings) {
@@ -134,6 +135,7 @@ export class Patrons {
     this.release(p);
     p.state = 'gone';
     ctx.unclaim(p.id);
+    ctx.alarm.leaveHideout(p.id);
     leaveParty(ctx, p);
     signOut(ctx, p, reason);
     const i = ctx.state.patrons.indexOf(p);
@@ -289,7 +291,7 @@ export class Patrons {
     if (p.state === 'playing') return false;
     if (!m.held) {
       m.held = true;
-      m.scare = 'none';
+      if (m.scare !== 'none') this.fear.calm(p, m);
       this.release(p);
       p.path = [];
       p.state = 'deciding';
@@ -578,7 +580,7 @@ export class Patrons {
   private serveQueue(id: number, q: number[]): void {
     const { ctx } = this;
     const b = ctx.buildings.get(id);
-    if (!b) return;
+    if (!b || ctx.alarm.unsafe.has(id)) return;
     const p = ctx.patrons.get(q[0]);
     if (!p) { q.shift(); return; }
     const seat = ctx.freeSeat(b);
@@ -699,7 +701,7 @@ export class Patrons {
   }
 
   /** When one friend goes home the others follow before long. */
-  private gather(p: Patron): void {
+  gather(p: Patron): void {
     const { ctx } = this;
     for (const o of friends(ctx, p)) {
       const m = ctx.pm.get(o.id);
@@ -717,14 +719,15 @@ export class Patrons {
     const prof = TIERS[p.tier];
     const quality = 1 + 0.25 * ((bar?.level ?? 1) - 1);
     const price = Math.round(prof.drinkPrice * quality);
-    if (!comped && p.bankroll < price) { p.thought = 'I cannot even afford the drink.'; return; }
+    const free = p.bankroll - ctx.pm.get(p.id)!.bet;
+    if (!comped && free < price) { p.thought = 'I cannot even afford the drink.'; return; }
     if (comped) {
       ctx.game.charge('comps', prof.drinkCost * quality);
       p.mood = clamp01(p.mood + 0.1 * quality);
       ctx.pm.get(p.id)!.leaveAt += 14;
       p.thought = 'On the house! I could stay all night.';
-      const tip = p.tier === 'whale' ? Math.round(Math.min(p.bankroll * 0.004, 2_500) * p.mood / 10) * 10 : p.tier === 'regular' ? Math.min(15, p.bankroll) : 0;
-      if (tip > 0) {
+      const tip = p.tier === 'whale' ? Math.round(Math.min(p.bankroll * 0.004, 2_500) * p.mood / 10) * 10 : p.tier === 'regular' ? Math.min(15, free) : 0;
+      if (tip > 0 && tip <= free) {
         p.bankroll -= tip;
         ctx.game.earn('tips', tip);
         if (p.tier === 'whale') p.thought = `They know how to treat a guest. ${money(tip)} for the staff.`;

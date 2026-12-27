@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../src/createGame';
 import { cellToWorld } from '../src/core/floors';
-import type { Game } from '../src/core/game';
+import { Game } from '../src/core/game';
 import { spotToWorld } from '../src/core/grid';
 import { starterState } from '../src/core/starter';
+import { isIncome } from '../src/core/state';
 import type { GameState, LedgerKey, Patron, Place } from '../src/core/types';
 import type { SecuritySystem } from '../src/security/system';
-import type { SimSystem } from '../src/sim';
+import { createSimSystems, type SimSystem } from '../src/sim';
 import { checkReferences, DAY_SECONDS, houseMoney, make, run } from './fixtures/sim';
 
 interface Full { g: Game; sim: SimSystem; sec: SecuritySystem }
@@ -58,6 +59,114 @@ describe('danger', () => {
     expect(mood(g)).toBeGreaterThan(0.55);
   });
 
+  it('spreads hiding guests out, and keeps them hidden through a reload', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const at = cellToWorld('1F', 23, 33);
+    for (let i = 0; i < 20; i++) { fire(g, at); run(g, 1); }
+    const hidden = g.state.patrons.filter((p) => sim.ctx.pm.get(p.id)!.scare === 'hiding');
+    expect(hidden.length).toBeGreaterThan(30);
+    const near = hidden.map((p) => hidden.filter((o) => o !== p && o.floor === p.floor && Math.hypot(o.x - p.x, o.z - p.z) < 3).length);
+    expect(near.reduce((a, n) => a + n, 0) / near.length).toBeLessThan(5);
+
+    const load = (edit?: (s: GameState) => void) => {
+      const s: GameState = JSON.parse(JSON.stringify(g.state));
+      edit?.(s);
+      const copy = new Game(s);
+      const [again] = createSimSystems() as [SimSystem];
+      copy.use(again);
+      return { g: copy, sim: again };
+    };
+    const copy = load();
+    const spots = new Map(copy.g.state.patrons.filter((p) => p.scared === 'hiding').map((p) => [p.id, { x: p.x, z: p.z }]));
+    expect(spots.size).toBe(hidden.length);
+    const sheltering = copy.g.state.staff.filter((m) => m.scared).map((m) => m.id);
+    expect(sheltering.length).toBeGreaterThan(5);
+    run(copy.g, 2);
+    for (const p of copy.g.state.patrons) if (spots.has(p.id)) { expect(p.pose).toBe('sneak'); expect({ x: p.x, z: p.z }).toEqual(spots.get(p.id)); }
+    for (const id of sheltering) expect(copy.sim.ctx.sm.get(id)!.act).toBe('shelter');
+    run(copy.g, 40);
+    expect(scared(copy)).toHaveLength(0);
+    expect(copy.g.state.patrons.some((p) => p.scared) || copy.g.state.staff.some((m) => m.scared)).toBe(false);
+
+    const old = load((s) => { for (const a of [...s.patrons, ...s.staff]) delete a.scared; });
+    run(old.g, 60);
+    expect(seated(old.g)).toBeGreaterThan(10);
+    checkReferences(old.g);
+  });
+
+  it('only runs to places the danger does not reach', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const { alarm } = sim.ctx;
+    for (const at of [cellToWorld('1F', 23, 33), cellToWorld('1F', 32, 26), cellToWorld('2F', 14, 12)]) {
+      fire(g, at);
+      let found = 0;
+      for (const p of g.state.patrons) {
+        if (p.floor !== at.floor || !alarm.threat(p)) continue;
+        const deep = alarm.threat(p, 0.5) !== null;
+        const spot = alarm.escape({ ...p, path: [] }, 'public');
+        if (!spot) continue;
+        found++;
+        expect(alarm.threat(spot, deep ? 0.5 : 1)).toBeNull();
+      }
+      expect(found).toBeGreaterThan(0);
+      run(g, 60);
+    }
+  });
+
+  it('finds a way out from the edge of the gunfire', () => {
+    const { g, sim } = make();
+    const { alarm } = sim.ctx;
+    run(g, 150);
+    fire(g, cellToWorld('1F', 27, 15));
+    const edge = g.state.patrons.filter((p) => p.floor === '1F' && alarm.threat(p) && !alarm.threat(p, 0.5));
+    expect(edge.length).toBeGreaterThan(5);
+    let stuck = 0;
+    for (const p of edge) {
+      for (let i = 0; i < 100; i++) if (!alarm.escape({ ...p, path: [] }, 'public')) stuck++;
+      alarm.leaveHideout(p.id);
+    }
+    expect(stuck / (edge.length * 100)).toBeLessThan(0.01);
+  });
+
+  it('holds the queue while a table is in danger', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const b = g.state.buildings.find((x) => x.floor === '1F' && x.kind === 'roulette')!;
+    const alarm = (): void => { fire(g, spotToWorld(b, { x: 0, z: 0, face: 0 })); run(g, 1); };
+    alarm();
+    const p = g.state.patrons.find((x) => x.floor === '2F' && x.state === 'playing')!;
+    sim.patrons.release(p);
+    Object.assign(p, { state: 'queueing', targetId: b.id, path: [] });
+    sim.ctx.queues.set(b.id, [p.id]);
+    for (let i = 0; i < 4; i++) alarm();
+    expect(sim.ctx.freeSeat(b)).toBeGreaterThanOrEqual(0);
+    expect(p.seat).toBeNull();
+    expect(sim.ctx.queues.get(b.id)).toContain(p.id);
+  });
+
+  it('makes friends elsewhere follow a guest who runs out', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const { pm, parties } = sim.ctx;
+    const at = cellToWorld('1F', 23, 8);
+    const staying = g.state.patrons.filter((p) => !pm.get(p.id)!.reason);
+    parties.clear();
+    const far = staying.filter((p) => p.floor === '2F');
+    const pairs = staying.filter((p) => p.floor === '1F' && Math.hypot(p.x - at.x, p.z - at.z) < 18).slice(0, far.length).map((p, i) => [p, far[i]] as const);
+    pairs.forEach(([p, o], i) => {
+      p.party = o.party = 90_000 + i;
+      parties.set(p.party, new Set([p.id, o.id]));
+      pm.get(o.id)!.leaveAt = g.state.time + 500;
+    });
+    fire(g, at);
+    run(g, 2);
+    const fled = pairs.filter(([p]) => p.state === 'leaving');
+    expect(fled.length).toBeGreaterThan(0);
+    for (const [, o] of fled) expect(pm.get(o.id)!.leaveAt).toBeLessThan(g.state.time + 100);
+  });
+
   it('empties the vault level when a crew breaks in, without losing the cart', () => {
     const f = full(21, undefended);
     const { g, sim, sec } = f;
@@ -86,6 +195,19 @@ describe('danger', () => {
     expect(m.carrying === 0 || m.carrying === load).toBe(true);
     run(g, 200);
     expect(m.carrying === load && m.task.startsWith('Guarding')).toBe(false);
+  }, 20_000);
+
+  it('leaves the vault level alone during a cage raid', () => {
+    const { g, sim, sec } = full(21, undefended);
+    run(g, 100);
+    expect(sec.startHeist('cage')).toBe(true);
+    for (let i = 0; i < 30 * 200 && g.state.security.heist.stage === 'recon'; i++) g.step(1 / 30);
+    expect(g.state.security.heist.stage).toBe('breach');
+    g.state.intruders = [];
+    run(g, 1);
+    expect(g.state.intruders).toHaveLength(0);
+    expect(g.state.security.heist.stage).toBe('breach');
+    expect(sim.ctx.alarm.vaultRaid).toBe(false);
   }, 20_000);
 
   it('unsettles the floor during a lockdown, a blackout and an arrest', () => {
@@ -160,9 +282,9 @@ describe('several days with security running', () => {
     const taken = sum('gaming') - sum('jackpots') + sum('bar') + sum('tips');
     expect(taken + sum('confiscation')).toBeCloseTo(spent, 0);
     const carried = g.state.intruders.reduce((a, x) => a + x.loot, 0);
-    const earned = sum('event') + sum('sale');
-    const out = (['comps', 'repairs', 'wages', 'upkeep', 'interest', 'theft'] as const).reduce((a, k) => a + sum(k), 0);
-    expect(houseMoney(g) + carried - g.state.economy.loan - start).toBeCloseTo(taken + sum('confiscation') + earned - out, 0);
+    const lines = new Set([...days, g.state.economy.today].flatMap((d) => Object.keys(d) as LedgerKey[]));
+    const booked = [...lines].reduce((a, k) => a + (isIncome(k) ? 1 : -1) * sum(k), 0);
+    expect(houseMoney(g) + carried - g.state.economy.loan - start).toBeCloseTo(booked, 0);
 
     run(g, 300, () => { g.state.security.ops!.nextHeistAt = Infinity; });
     if (g.state.security.heist.stage === 'none') {

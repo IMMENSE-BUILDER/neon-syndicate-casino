@@ -23,7 +23,7 @@ Conventions: 1 cell = 1 m, characters about 1.75 m tall, y up, buildings rotate 
 
 The sim reacts to `shot`, `explosion`, `lockdown`, `power` and `heistEnded`, and to armed intruders in `state.intruders`. Guests startle (`hit`), run (`run`) and hide (`sneak`); staff other than guards do the same and return to work by themselves. Buildings in a danger area take no new guests, and arrivals dip for a few minutes afterwards.
 
-The sim adds three optional saved fields to `Patron`: `party` (shared by friends), `visits` (set from the second visit) and `favourite`. `GameState.guestBook` holds guests who may return. All of them must survive a save.
+The sim adds three optional saved fields to `Patron`: `party` (shared by friends), `visits` (set from the second visit) and `favourite`. `GameState.guestBook` holds guests who may return. `scared` on `Patron` and `Staff` marks somebody running or hiding. All of them must survive a save.
 
 ## Cross-system commands
 
@@ -34,4 +34,4 @@ Reached with `game.system<T>(name)`:
 
 ## Debugging
 
-`window.__nsc` exposes `{ game, stage, rig, views, skip(seconds) }`. `?new` ignores the save and `?seed=7` fixes the seed.
+`window.__nsc` exposes `{ game, stage, rig, views, skip(seconds) }`. `?new` starts a new casino, asking first if it would replace a save, and `?seed=7` fixes the seed.

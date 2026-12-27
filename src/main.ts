@@ -12,14 +12,20 @@ import { createWorldViews } from './world';
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || Math.floor(Math.random() * 1e9);
-const state = (params.has('new') ? null : loadSave()) ?? starterState(seed);
+const saved = loadSave();
+const fresh = params.has('new') && (!saved || window.confirm('Start a new casino? It will replace your saved one.'));
+if (params.has('new')) {
+  params.delete('new');
+  history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}${location.hash}`);
+}
+const state = (fresh ? null : saved) ?? starterState(seed);
 const game = createGame(state);
 const stage = new Stage(document.querySelector<HTMLCanvasElement>('#stage')!);
 const rig = new CameraRig(stage.camera);
 const input = new Input(game, stage, rig);
 const ctx = { game, stage, rig, input, hud: document.querySelector<HTMLElement>('#hud')! };
 
-const home = (floor: FloorId): void => { rig.floor = floor; rig.lookAt(0, 0, floorHome(floor)); };
+const home = (floor: FloorId): void => { const v = floorHome(floor); rig.floor = floor; rig.lookAt(v.x, v.z, v.size); };
 game.bus.on('floorChanged', ({ floor }) => home(floor));
 game.bus.on('focus', ({ place }) => rig.lookAt(place.x, place.z, 14));
 home(game.ui.floor);

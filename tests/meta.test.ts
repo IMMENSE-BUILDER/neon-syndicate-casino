@@ -6,6 +6,7 @@ import { creditLimit, OVERDRAFT_LIMIT } from '../src/meta/economy';
 import { MILESTONES } from '../src/meta/milestones';
 import { rate } from '../src/meta/rating';
 import { parseSave, REJECTED_KEY, SAVE_KEY, snapshot } from '../src/meta/save';
+import { make as makeSim } from './fixtures/sim';
 import type { EventKind, Intruder, Patron } from '../src/core/types';
 
 const make = (): Game => new Game(starterState(7)).use(...createMetaSystems());
@@ -168,6 +169,25 @@ describe('saves', () => {
       expect(localStorage.getItem(REJECTED_KEY)).toBe(text);
       expect(localStorage.getItem(SAVE_KEY)).toBeNull();
     }
+  });
+
+  it('remembers returning guests, and still loads saves without a guest book', () => {
+    const s = starterState(7);
+    expect(parseSave(JSON.stringify(snapshot(s))).guestBook).toBeUndefined();
+    s.guestBook = [{ name: 'Ada Voss', look: 12, tier: 'regular', visits: 3, favourite: 'roulette', mood: 0.8, back: 900 }];
+    expect(parseSave(JSON.stringify(snapshot(s))).guestBook).toEqual(s.guestBook);
+  });
+
+  it('keeps the history of a regular who is visiting when the game saves', () => {
+    const { g, sim } = makeSim(7);
+    const ada = { name: 'Ada Voss', look: 12, tier: 'regular' as const, visits: 3, favourite: 'roulette' as const, mood: 0.8, back: 0 };
+    g.state.guestBook = [ada];
+    for (let i = 0; i < 50 && g.state.guestBook.length; i++) sim.patrons.spawn('regular');
+    expect(g.state.guestBook).toEqual([]);
+    const [back, ...rest] = parseSave(JSON.stringify(snapshot(g.state))).guestBook!;
+    expect(rest).toEqual([]);
+    expect(back).toMatchObject({ name: 'Ada Voss', look: 12, visits: 3, favourite: 'roulette' });
+    expect(g.state.guestBook).toEqual([]);
   });
 
   it('returns looted cash, leaves auto staff unpinned and restores generator power', () => {

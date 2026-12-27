@@ -152,7 +152,7 @@ function cardGeometry(): THREE.BufferGeometry {
 
 export const CHIP = ['#d0223a', '#2260c8', '#17171c', '#1f9a52', '#efe7d6', '#8a34bc', '#ff9c2a'].map((c) => new THREE.Color(c));
 
-interface Batch { kind: BuildingKind; level: Level; solid: Pool; glass: THREE.InstancedMesh | null; items: Building[] }
+interface Batch { key: string; kind: BuildingKind; level: Level; solid: Pool; glass: THREE.InstancedMesh | null; items: Building[] }
 
 /** Furniture and everything that moves on it, for one floor. */
 export class Furniture {
@@ -197,11 +197,17 @@ export class Furniture {
     const key = mine.map((b) => `${b.id}:${b.cx},${b.cz},${b.rot},${b.level}`).join('|');
     if (key === this.key) return false;
     this.key = key;
-    for (const b of this.batches) { b.solid.dispose(); if (b.glass) { b.glass.removeFromParent(); b.glass.dispose(); } }
-    this.batches = [];
     const groups = new Map<string, Building[]>();
     for (const b of mine) { const k = `${b.kind}${b.level}`; const g = groups.get(k); if (g) g.push(b); else groups.set(k, [b]); }
-    for (const items of groups.values()) {
+    // Untouched batches keep their buffers, so placing one item does not re-upload the whole floor.
+    const old = new Map(this.batches.map((b) => [b.key, b]));
+    this.batches = [];
+    const signed = [...groups.values()].map((items) => ({ items, key: `${items[0].kind}${items[0].level}|${items.map((b) => `${b.id}:${b.cx},${b.cz},${b.rot}`).join('|')}` }));
+    const kept = new Set(signed.map((s) => s.key));
+    for (const [k, b] of old) if (!kept.has(k)) { b.solid.dispose(); if (b.glass) { b.glass.removeFromParent(); b.glass.dispose(); } }
+    for (const { items, key: sign } of signed) {
+      const same = old.get(sign);
+      if (same) { this.batches.push(same); continue; }
       const { kind, level } = items[0];
       const mdl = model(kind, level);
       const solid = new Pool(mdl.solid, this.mats.furniture, items.length, { shadow: !CATALOG[kind].overhead });
@@ -214,7 +220,7 @@ export class Furniture {
         items.forEach((b, i) => glass!.setMatrixAt(i, buildingMatrix(b, this.m)));
         this.root.add(glass);
       }
-      this.batches.push({ kind, level, solid, glass, items });
+      this.batches.push({ key: sign, kind, level, solid, glass, items });
       this.place(this.batches[this.batches.length - 1]);
     }
     const ids = new Set(mine.map((b) => b.id));

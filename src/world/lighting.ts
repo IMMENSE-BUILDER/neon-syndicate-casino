@@ -79,6 +79,9 @@ export class Lighting {
     this.envs = { warm: environment(this.stage.renderer, false), cold: environment(this.stage.renderer, true) };
   }
 
+  /** Jump straight to the target mood on the next update. */
+  reset(): void { this.first = true; }
+
   update(dt: number, floor: FloorId): void {
     const { game, stage, mats } = this;
     const goal = floor === 'B1' ? VAULT : MOODS[game.phase()];

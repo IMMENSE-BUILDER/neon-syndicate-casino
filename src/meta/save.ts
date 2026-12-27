@@ -4,6 +4,7 @@ import { placementError } from '../core/grid';
 import { DAY_END, DAY_START, emptyState, isIncome, SAVE_VERSION, staffSpawn } from '../core/state';
 import { FLOORS, type Building, type FloorId, type GameState, type LedgerKey, type ScheduledEvent, type Staff } from '../core/types';
 import type {} from '../security/ops';
+import { savedGuestBook, type GuestRecord } from '../sim/guests';
 import { MILESTONES } from './milestones';
 
 export const SAVE_KEY = 'neon-syndicate.save';
@@ -22,6 +23,7 @@ export function snapshot(s: GameState): GameState {
     ...s,
     speed: s.speed || 1,
     patrons: [],
+    guestBook: savedGuestBook(s),
     intruders: [],
     buildings: s.buildings.map((b) => ({ ...b, seats: b.seats.map(() => null), round: { phase: 'idle', t: 0, duration: 0, seed: 0, jackpot: false } })),
     staff: s.staff.map((m) => ({ ...m, path: [], targetId: null, carrying: 0, hp: 100, pose: 'idle', task: 'Reporting for duty' })),
@@ -95,6 +97,15 @@ function readStaff(v: unknown): Staff {
   };
 }
 
+function readGuest(v: unknown): GuestRecord {
+  const r = obj(v, 'guest');
+  return {
+    name: text(r.name, 'guest name'), look: num(r.look, 'guest look'), tier: one(r.tier, ['regular', 'whale'] as const, 'guest tier'),
+    visits: int(r.visits, 'guest visits', 1), favourite: r.favourite === null ? null : one(r.favourite, ['slots', 'blackjack', 'roulette', 'poker', 'baccarat'] as const, 'guest favourite'),
+    mood: num(r.mood, 'guest mood', 0, 1), back: num(r.back, 'guest return'),
+  };
+}
+
 /** Rebuilds state field by field from known-good values, or throws with the first problem. */
 export function parseSave(json: string): GameState {
   let parsed: unknown;
@@ -161,6 +172,7 @@ export function parseSave(json: string): GameState {
       startsAt: num(x.startsAt, 'event start'), endsAt: num(x.endsAt, 'event end'), state: one(x.state, ['scheduled', 'active', 'done'] as const, 'event state'),
     };
   });
+  if (r.guestBook !== undefined) s.guestBook = list(r.guestBook, 'guest book', 200).map(readGuest);
   const t = obj(r.totals, 'totals');
   for (const k of Object.keys(s.totals) as (keyof GameState['totals'])[]) s.totals[k] = num(t[k] ?? 0, k, 0);
   s.nextId = Math.max(int(r.nextId, 'next id', 1), ...ids.map((i) => i + 1), ...s.events.map((x) => x.id + 1));

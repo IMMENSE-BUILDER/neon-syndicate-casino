@@ -201,6 +201,16 @@ float cloud(vec2 p) {
   }
   return s;
 }
+// Woven rosette: x is gold line work, y is the darker rug field.
+vec2 rosette(vec2 p, float r, float aa) {
+  float l = length(p) / r; float w = aa / r; float a = atan(p.y, p.x);
+  float line = 0.0;
+  #define LINE(D, T) line = max(line, 1.0 - smoothstep(T, T + w * 1.5, abs(D)))
+  LINE(l - 0.985, 0.008); LINE(l - 0.93, 0.004); LINE(l - 0.56, 0.0035); LINE(l - 0.2, 0.005);
+  LINE(l - (0.745 + 0.15 * cos(a * 12.0)), 0.0035); LINE(l - (0.745 - 0.15 * cos(a * 12.0)), 0.0035);
+  LINE(l - (0.38 + 0.15 * cos(a * 8.0)), 0.0035);
+  return vec2(line, 1.0 - smoothstep(0.985 - w, 0.985 + w, l));
+}
 float gShut = 0.0; float gRefl = 0.0; float gBlur = 0.0;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 P = vW.xz;
@@ -232,6 +242,12 @@ outgoingLight *= DEPTH_FADE;
 const SAMPLE = (layer: number, uv: string): string => `texture(uAlb, vec3(${uv}, ${layer - 1}.0))`;
 const SAMPLE_N = (layer: number, uv: string): string => `texture(uNrm, vec3(${uv}, ${layer - 1}.0)).xyz * 2.0 - 1.0`;
 
+/** Woven rosettes that give open carpet a centrepiece without taking up any cells: x, z, radius. */
+const RUGS: Record<'main' | 'vip', [number, number, number][]> = {
+  main: [[-20, -8, 3.1], [-20, 9, 3.1], [20, -8, 3.1], [20, 9, 3.1]],
+  vip: [[-11.5, 2.4, 4.9], [4, -4.4, 4], [4, 7, 4.9], [14, -4, 3.1], [14, 7, 3.1]],
+};
+
 function floorLuxury(kind: 'main' | 'vip'): string {
   const carpet = kind === 'main' ? Layer.carpet : Layer.carpetVip;
   return /* glsl */ `
@@ -258,6 +274,10 @@ vec3 carpet = cA.rgb * ${kind === 'main' ? '1.0' : '1.15'};
 carpet = mix(carpet, carpet * 0.42, hem * 0.7);
 float trim = 1.0 - smoothstep(0.018, 0.018 + aa, abs(d - 0.5));
 carpet = mix(carpet, vec3(0.42, 0.24, 0.075), trim * 0.85);
+vec2 rug = vec2(0.0);
+${RUGS[kind].map(([x, z, r]) => `rug = max(rug, rosette(P - vec2(${x.toFixed(2)}, ${z.toFixed(2)}), ${r.toFixed(2)}, aa));`).join('\n')}
+carpet = mix(carpet, ${kind === 'main' ? 'vec3(0.075, 0.012, 0.03)' : 'vec3(0.085, 0.02, 0.1)'} * (0.75 + 0.5 * cA.g / max(cA.r, 0.02)), rug.y * 0.72);
+carpet = mix(carpet, vec3(0.42, 0.25, 0.085), rug.x * 0.7);
 stone = mix(stone, kA.rgb, band);
 diffuseColor.rgb = mix(stone, carpet, soft);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.6, 0.26), inlay);
