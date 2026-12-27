@@ -85,7 +85,7 @@ export function createGuide(hud: Hud): Widget {
     steps = l.steps;
     go(0);
   };
-  hud.startGuide = () => { hud.prefs.lessons = []; hud.savePrefs(); lesson = null; resume = -1; steps = STEPS; go(0); };
+  hud.startGuide = () => { lesson = null; resume = -1; steps = STEPS; go(0); };
   return {
     el,
     tick() {
