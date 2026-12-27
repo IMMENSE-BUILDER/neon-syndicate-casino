@@ -35,7 +35,9 @@ export class Heist {
   // ---------------------------------------------------------------- planning
 
   /** Money within reach at the cages: notes waiting for a courier, and part of the operating cash. */
-  private drawers(game: Game): number { return game.state.economy.cageCash + Math.max(0, game.state.economy.cash) * HEIST.drawers; }
+  private drawers(game: Game): number { return game.state.economy.cageCash + this.drawerCash(game); }
+
+  private drawerCash(game: Game): number { return Math.max(0, game.state.economy.cash) * HEIST.drawers; }
 
   stake(game: Game): number { return game.state.economy.vault + game.state.economy.cageCash; }
 
@@ -96,7 +98,7 @@ export class Heist {
       style, flank: style === 'pincer' ? cell(LANDMARKS.stormDrain) : null, intel: false, bossDown: false,
       target: cage ? 'cage' : 'vault', cageId: cage?.id ?? null, entry: cage ? cell(LANDMARKS.entrance) : cell(LANDMARKS.serviceDoor),
       powerCut: false, doorOpen: false, waves, prep: 0, lock: 90, crewSize: waves.length,
-      startStake: cage ? this.drawers(game) : s.economy.vault, work: {},
+      startStake: cage ? this.drawers(game) : s.economy.vault, drawers: cage ? this.drawerCash(game) : 0, drawn: 0, work: {},
     };
     ops.tip = 0;
     ops.screened = [];
@@ -308,7 +310,7 @@ export class Heist {
     const racks = s.security.vaultUpgrades.racks;
     if (plan.work[i.id] < (cage ? 5 : RACK_SECONDS[racks])) return;
     plan.work[i.id] = 0;
-    const pool = cage ? this.drawers(game) : s.economy.vault;
+    const pool = cage ? s.economy.cageCash + Math.max(0, Math.min(s.economy.cash, plan.drawers - plan.drawn)) : s.economy.vault;
     const bag = (cage ? plan.startStake * HEIST.cageShare : Math.max(HEIST.bagMin, plan.startStake * HEIST.bagShare) * RACK_SHARE[racks]) * (s.totals.heistsLost + s.totals.heistsRepelled ? 1 : HEIST.firstBag);
     const take = Math.floor(Math.min(pool, bag * (i.job === 'boss' ? 1.4 : 1)));
     if (take <= 0) { this.stage(game, 'escape'); return; }
@@ -316,6 +318,7 @@ export class Heist {
       const notes = Math.min(take, s.economy.cageCash);
       s.economy.cageCash -= notes;
       s.economy.cash -= take - notes;
+      plan.drawn += take - notes;
     } else s.economy.vault -= take;
     i.loot = take;
     i.task = 'escaping with cash';

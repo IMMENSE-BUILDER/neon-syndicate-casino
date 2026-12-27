@@ -190,6 +190,17 @@ describe('cage raids', () => {
     expect(e.cash + e.cageCash).toBeCloseTo(before - stolen - spent, 0);
   }, 20_000);
 
+  it('never take more than a quarter of the operating cash', () => {
+    const r = rig(41, (s) => { setGuards(s, 0); s.economy.cageCash = 0; s.security.heist.threat = 1; s.totals.heistsLost = 1; });
+    r.sec.startHeist('cage');
+    const limit = r.game.state.economy.cash * 0.25;
+    r.game.state.security.ops!.heist!.waves.push(...Array(8).fill('gunman'));
+    expect(r.run(900, () => r.game.state.security.heist.stage === 'none')).toBe(true);
+    const { stolen } = r.game.state.security.heist;
+    expect(stolen).toBeGreaterThan(limit * 0.9);
+    expect(stolen).toBeLessThanOrEqual(limit);
+  }, 20_000);
+
   it('come up now and then, but never first', () => {
     const count = (first: boolean): number => Array.from({ length: 40 }, (_, seed) => {
       const r = rig(seed);
