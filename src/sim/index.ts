@@ -1,6 +1,7 @@
 import type { Game } from '../core/game';
 import type { System } from '../core/types';
 import { SimContext } from './context';
+import { Fear } from './fear';
 import { Patrons } from './patrons';
 import { Rounds } from './rounds';
 import { StaffOps } from './staff';
@@ -18,7 +19,10 @@ export class SimSystem implements System {
     this.patrons = new Patrons(this.ctx);
     this.rounds = new Rounds(this.ctx, (p, b, bet, net, jackpot) => this.patrons.afterHand(p, b, bet, net, jackpot));
     this.patrons.rounds = this.rounds;
+    this.patrons.fear = new Fear(this.ctx, this.patrons);
     this.staff = new StaffOps(this.ctx, this.patrons);
+    this.ctx.alarm.wire();
+    this.patrons.fear.wire();
     this.ctx.beginStep();
     this.patrons.adopt();
     this.staff.adopt();
@@ -29,6 +33,7 @@ export class SimSystem implements System {
 
   update(dt: number): void {
     this.ctx.beginStep();
+    this.ctx.alarm.update(dt);
     this.staff.update(dt);
     this.rounds.update(dt);
     this.patrons.update(dt);

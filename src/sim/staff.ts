@@ -1,20 +1,29 @@
-import { CATALOG, isGame } from '../core/catalog';
+import { CATALOG, isGame, STAFF } from '../core/catalog';
 import { cellToWorld, LANDMARKS, SHAFTS } from '../core/floors';
 import { buildingCentre, spotToWorld } from '../core/grid';
 import { vaultCapacity } from '../core/state';
 import { FLOORS, type Building, type FloorId, type Patron, type Place, type Staff, type StaffRole } from '../core/types';
 import { clamp01, facing, money, seatPlace, type SimContext, type StaffMemory } from './context';
+import { firstName } from './guests';
 import type { Patrons } from './patrons';
 import { trait } from './profiles';
 
 const SPEED = 1.9;
-const TRAY = 4;
+const RUN = 3.3;
+/** Glasses one waitress can carry, by skill. */
+const tray = (skill: number): number => 2 + Math.round(3 * skill);
 const THIRSTY = 0.42;
 /** Seconds of steady work that use up a full energy bar. */
 const SHIFT = 620;
 const TIRED = 0.22;
 const RECOVERY = 0.024;
 const JUNCTION = 'power';
+const RANKS: [skill: number, title: string][] = [[0.7, 'senior'], [0.9, 'star']];
+const PERK: Record<Exclude<StaffRole, 'guard'>, string> = {
+  dealer: 'Faster hands, fewer misdeals and better tips.', cashier: 'The line at their window will move faster.',
+  waitress: 'They carry a fuller tray and load it quicker.', pitBoss: 'Tables they watch run faster and streaks are spotted sooner.',
+  courier: 'They load heavier carts and rack them quicker.', technician: 'Repairs will take less time.',
+};
 
 /** Everyone on the payroll except guards. */
 export class StaffOps {
@@ -43,7 +52,7 @@ export class StaffOps {
   private guard(m: Staff): boolean { return m.role === 'guard' || m.controller === 'security'; }
 
   private remember(m: Staff): StaffMemory {
-    const mem: StaffMemory = { act: 'idle', t: 0, at: null, goal: null, stage: 0, bar: null, orders: [], job: null, retry: 0 };
+    const mem: StaffMemory = { act: 'idle', t: 0, at: null, goal: null, stage: 0, bar: null, orders: [], job: null, retry: 0, flight: 'startled' };
     this.ctx.sm.set(m.id, mem);
     return mem;
   }
@@ -98,11 +107,12 @@ export class StaffOps {
     for (const m of ctx.state.staff) {
       if (this.guard(m)) continue;
       const mem = ctx.sm.get(m.id) ?? this.remember(m);
+      if (this.evacuate(m, mem, dt)) continue;
       if (mem.act === 'break') { this.rest(m, mem, dt); continue; }
       const busy = m.pose !== 'idle';
       const pace = busy ? 1 : 0.45;
       m.energy = clamp01(m.energy - (dt / SHIFT) * pace * (0.75 + 0.5 * trait(m.look, 1)));
-      if (busy) m.skill = clamp01(m.skill + (dt * 0.00025) * (1 - m.skill));
+      if (busy) this.learn(m, dt * 0.00025);
       if (m.energy < TIRED && this.mayRest(m, mem)) { this.startBreak(m, mem); continue; }
       mem.t -= dt;
       switch (m.role) {
@@ -114,6 +124,77 @@ export class StaffOps {
         case 'technician': this.technician(m, mem, dt); break;
       }
     }
+  }
+
+  private learn(m: Staff, rate: number): void {
+    const before = m.skill;
+    m.skill = clamp01(m.skill + rate * (1 - m.skill));
+    const rank = RANKS.find(([k]) => before < k && m.skill >= k);
+    if (!rank || m.role === 'guard') return;
+    this.ctx.game.bus.emit('notify', {
+      title: `${m.name} is now a ${rank[1]} ${STAFF[m.role].name.toLowerCase()}`, body: PERK[m.role], severity: 'good',
+      place: { floor: m.floor, x: m.x, z: m.z }, selection: { type: 'staff', id: m.id },
+    });
+  }
+
+  // ---------------------------------------------------------------- danger
+
+  private inDanger(m: Staff): boolean { return this.ctx.alarm.threat(m) !== null || (m.floor === 'B1' && this.ctx.alarm.vaultRaid); }
+
+  /** Drop everything, get clear, wait it out and go back to work. True while it lasts. */
+  private evacuate(m: Staff, mem: StaffMemory, dt: number): boolean {
+    const { ctx } = this;
+    if (mem.act !== 'shelter') {
+      if (!this.inDanger(m)) return false;
+      const cage = m.role === 'courier' ? m.targetId : null;
+      this.drop(m);
+      m.targetId = cage;
+      this.relax(m, mem);
+      mem.act = 'shelter';
+      mem.flight = 'startled';
+      mem.t = ctx.rng.range(0.1, 0.6);
+      m.pose = m.carrying > 0 ? 'pushCart' : 'hit';
+      m.task = 'Taking cover';
+      return true;
+    }
+    mem.t -= dt;
+    if (mem.flight === 'startled') {
+      if (mem.t <= 0 && ctx.budget > 0) this.takeCover(m, mem);
+      return true;
+    }
+    const cart = m.carrying > 0;
+    if (mem.flight === 'running') {
+      m.pose = cart ? 'pushCart' : 'run';
+      if (!this.move(m, dt, cart ? 2.3 : RUN)) return true;
+      mem.flight = 'hiding';
+      mem.t = 3 + 3 * ctx.rng.next();
+    }
+    m.pose = cart ? 'pushCart' : 'sneak';
+    m.task = cart ? `Guarding ${money(m.carrying)} until it is safe` : 'Sheltering until it is safe';
+    if (mem.t > 0) return true;
+    if (this.inDanger(m)) {
+      mem.t = 2;
+      if (ctx.budget > 0 && (m.floor === 'B1' || ctx.alarm.threat(m, 0.5))) this.takeCover(m, mem);
+      return true;
+    }
+    ctx.unclaim(m.id);
+    this.relax(m, mem);
+    m.task = 'Back to work';
+    if (cart) this.toVault(m, mem);
+    return true;
+  }
+
+  private takeCover(m: Staff, mem: StaffMemory): void {
+    const { ctx } = this;
+    mem.flight = 'running';
+    m.task = 'Running for cover';
+    if (m.floor === 'B1' && !ctx.alarm.floorHazard('1F')) {
+      const lift = SHAFTS.find((s) => s.id === 'service' && s.floor === '1F')!;
+      const at = cellToWorld('1F', lift.access.cx - 2, lift.access.cz + 1);
+      if (ctx.alarm.dash(m, ctx.stand(m.id, '1F', at.x, at.z, 'staff'), 'staff')) return;
+    }
+    if (!ctx.alarm.threat(m)) return;
+    if (!ctx.alarm.escape(m, 'staff')) m.task = 'Pinned down';
   }
 
   private move(m: Staff, dt: number, speed = SPEED): boolean {
@@ -201,7 +282,7 @@ export class StaffOps {
       const free: Staff[] = [];
       const idle: { m: Staff; b: Building; i: number }[] = [];
       for (const m of ctx.staff.values()) {
-        if (m.role !== role || m.controller !== 'sim' || ctx.sm.get(m.id)?.act === 'break') continue;
+        if (m.role !== role || m.controller !== 'sim' || ['break', 'shelter'].includes(ctx.sm.get(m.id)?.act ?? '')) continue;
         const post = this.slotOf(m);
         if (m.postId !== null) { this.reclaim(m, post?.b ?? null); continue; }
         if (!post) free.push(m);
@@ -278,7 +359,7 @@ export class StaffOps {
       } else {
         const live = b.round.phase !== 'idle';
         m.pose = live ? 'deal' : 'idle';
-        m.task = live ? `Dealing at the ${name}` : b.status === 'ok' ? `Waiting for players at the ${name}` : 'Table is out of service';
+        m.task = live ? `Dealing at the ${name}` : !ctx.powered(b.floor) ? 'Holding the chips until the lights return' : b.status === 'ok' ? `Waiting for players at the ${name}` : 'Table is out of service';
       }
       return;
     }
@@ -384,7 +465,7 @@ export class StaffOps {
     for (const p of ctx.patrons.values()) {
       if (!this.orderable(p)) continue;
       const at = ctx.buildings.get(p.targetId!);
-      if (!at || at.kind === 'bar') continue;
+      if (!at || at.kind === 'bar' || ctx.alarm.unsafe.has(at.id)) continue;
       if (pinned && (pinned.kind === 'bar' ? pinned.floor !== p.floor : pinned.id !== at.id)) continue;
       const value = p.thirst + (p.tier === 'whale' ? 0.5 : 0) + (at.compDrinks ? 0.15 : 0) - (p.floor === m.floor ? 0 : 0.45);
       if (value > top) { top = value; first = p; }
@@ -395,7 +476,7 @@ export class StaffOps {
     const lead = first;
     const group = [...ctx.patrons.values()]
       .filter((p) => p !== lead && p.floor === lead.floor && this.orderable(p) && ctx.buildings.get(p.targetId!)?.kind !== 'bar' && (!pinned || pinned.kind === 'bar' || p.targetId === pinned.id))
-      .map((p) => ({ p, d: Math.hypot(p.x - lead.x, p.z - lead.z) })).filter((o) => o.d < 9).sort((a, b) => a.d - b.d).slice(0, TRAY - 1);
+      .map((p) => ({ p, d: Math.hypot(p.x - lead.x, p.z - lead.z) })).filter((o) => o.d < 9).sort((a, b) => a.d - b.d).slice(0, tray(m.skill) - 1);
     const c = buildingCentre(bar);
     const spot = ctx.stand(m.id, bar.floor, c.x + (m.x > c.x ? 3 : -3), c.z, 'staff');
     if (!this.send(m, mem, spot)) return false;
@@ -447,7 +528,7 @@ export class StaffOps {
     if (mem.act === 'work' && b) {
       m.pose = 'idle';
       facing(m, buildingCentre(b));
-      m.skill = clamp01(m.skill + dt * 0.0002 * (1 - m.skill));
+      this.learn(m, dt * 0.0002);
       if (Math.floor(mem.t) !== Math.floor(mem.t + dt)) this.observe(m, b);
       if (mem.t > 0) return;
       mem.act = 'idle';
@@ -478,7 +559,7 @@ export class StaffOps {
     let best: Building | null = null;
     let top = -Infinity;
     for (const b of ctx.state.buildings) {
-      if (!isGame(b.kind)) continue;
+      if (!isGame(b.kind) || ctx.alarm.unsafe.has(b.id)) continue;
       const c = buildingCentre(b);
       if (zone && zc && (b.floor !== zone.floor || Math.hypot(c.x - zc.x, c.z - zc.z) > 10)) continue;
       let score = (b.floor === m.floor ? -Math.hypot(c.x - m.x, c.z - m.z) / 20 : -1.6) + ctx.rng.next() * 0.8 - (b === last ? 3 : 0) + (b.kind === 'slots' ? 0 : 0.5);
@@ -496,6 +577,11 @@ export class StaffOps {
       if (p.floor !== m.floor || p.state !== 'playing' || Math.hypot(p.x - c.x, p.z - c.z) > 6.5) continue;
       const mem = ctx.pm.get(p.id)!;
       p.mood = clamp01(p.mood + 0.002);
+      if (p.mood < 0.36 && !mem.soothed && p.tier !== 'cheater' && ctx.rng.chance(0.25 * m.skill)) {
+        mem.soothed = true;
+        p.mood = clamp01(p.mood + 0.08 + 0.12 * m.skill);
+        p.thought = `${firstName(m.name)} came over and put things right.`;
+      }
       if (p.suspicion < 0.42 || mem.flagged || !ctx.rng.chance(0.05 + 0.15 * m.skill)) continue;
       mem.flagged = true;
       mem.tell = Math.min(0.4, mem.tell + 0.12 + 0.12 * m.skill);
@@ -597,9 +683,10 @@ export class StaffOps {
 
   private findJob(m: Staff): { key: string; at: Place; task: string; b?: Building } | null {
     const { ctx } = this;
-    if (FLOORS.some((f) => !ctx.powered(f)) && !ctx.jobs.has(JUNCTION)) {
-      const c = LANDMARKS.powerJunction.cells[0];
-      return { key: JUNCTION, at: cellToWorld('B1', c.cx, c.cz), task: 'Running to the power junction' };
+    const c = LANDMARKS.powerJunction.cells[0];
+    const box = cellToWorld('B1', c.cx, c.cz);
+    if (FLOORS.some((f) => !ctx.powered(f)) && !ctx.jobs.has(JUNCTION) && !ctx.alarm.vaultRaid && !ctx.alarm.threat(box)) {
+      return { key: JUNCTION, at: box, task: 'Running to the power junction' };
     }
     let best: Building | null = null;
     let top = 0;
@@ -609,6 +696,7 @@ export class StaffOps {
       const worn = !broken && isGame(b.kind) && b.condition < 0.62 ? 1 + (0.62 - b.condition) * 3 : 0;
       if (!broken && !worn) continue;
       const c = buildingCentre(b);
+      if ((b.floor === 'B1' && ctx.alarm.vaultRaid) || ctx.alarm.threat(c)) continue;
       const d = b.floor === m.floor ? Math.hypot(c.x - m.x, c.z - m.z) / 30 : 1.2;
       const score = broken + worn - Math.min(0.95, d * 0.5) + (m.postId === b.id ? 4 : 0);
       if (score > top) { top = score; best = b; }
