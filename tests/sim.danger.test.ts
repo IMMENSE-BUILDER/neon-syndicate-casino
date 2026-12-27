@@ -135,10 +135,11 @@ describe('danger', () => {
     const { g, sim } = make();
     run(g, 150);
     const { pm, parties } = sim.ctx;
-    const at = cellToWorld('1F', 32, 26);
-    const alone = g.state.patrons.filter((p) => p.party === undefined && !pm.get(p.id)!.reason);
-    const far = alone.filter((p) => p.floor === '2F');
-    const pairs = alone.filter((p) => p.floor === '1F' && Math.hypot(p.x - at.x, p.z - at.z) < 18).slice(0, far.length).map((p, i) => [p, far[i]] as const);
+    const at = cellToWorld('1F', 23, 8);
+    const staying = g.state.patrons.filter((p) => !pm.get(p.id)!.reason);
+    parties.clear();
+    const far = staying.filter((p) => p.floor === '2F');
+    const pairs = staying.filter((p) => p.floor === '1F' && Math.hypot(p.x - at.x, p.z - at.z) < 18).slice(0, far.length).map((p, i) => [p, far[i]] as const);
     pairs.forEach(([p, o], i) => {
       p.party = o.party = 90_000 + i;
       parties.set(p.party, new Set([p.id, o.id]));
