@@ -59,7 +59,7 @@ export class Facility {
     const s = game.state.security;
     const ops = opsOf(game.state);
     // Without any power the shutters fall by gravity and never lock fully.
-    const grip = s.power.B1 || s.vaultUpgrades.generator > 0 ? 1 : 0.5;
+    const grip = s.power.B1 || s.vaultUpgrades.generator > 0 ? 1 : 0.75;
     for (const c of CHECKPOINTS) ops.shutters[c.id] ??= SHUTTER_HP[s.vaultUpgrades.blastDoors] * grip;
   }
 
