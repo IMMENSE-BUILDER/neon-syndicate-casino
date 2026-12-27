@@ -196,7 +196,7 @@
 .cctv dt { color: var(--gold); white-space: nowrap; }
 .cctv dt::after { content: ':'; }
 .cctv dl div:first-child dt { color: var(--bad); }
-.cctv dd { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cctv dd { font-weight: 600; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
 .cctv.done { border-color: #57606d !important; }
 #hud .eject { font-size: 16px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12.5px; }
@@ -212,7 +212,7 @@
 #hud .note-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 6px 4px 6px 9px; text-align: left; }
 .note-main > .icon { color: var(--c); }
 .note-main span { flex: 1; min-width: 0; }
-.note-main b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+.note-main b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13.5px; font-weight: 600; line-height: 1.2; }
 .note-main b i { font-style: normal; color: var(--c); }
 .note-main small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .note-main small:empty { display: none; }

@@ -66,6 +66,7 @@ export function createCctvCard(hud: Hud): Widget {
       if (!show) return;
       const over = a.status !== 'open' && a.status !== 'dispatched';
       setText(threat.dd, a.reason);
+      setAttr(threat.dd, 'title', a.reason);
       setText(streak.dd, p ? percent(winRate(p)) : 'No longer playing');
       const place = p ?? (game.building(a.buildingId) ? buildingCentre(game.building(a.buildingId)!) : null);
       const level = a.confidence > 0.75 ? 'High' : a.confidence > 0.45 ? 'Medium' : 'Low';

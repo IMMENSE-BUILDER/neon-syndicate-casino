@@ -67,7 +67,7 @@ export function createFeed(hud: Hud): Widget & { log: Widget } {
   });
   bus.on('cctvAlert', ({ alert }) => {
     const p = game.agent(alert.patronId);
-    add({ key: `alert${alert.id}`, title: alert.reason, body: `${p?.name ?? 'Unknown guest'}, ${Math.round(alert.confidence * 100)}% confidence`, severity: 'warn', icon: 'camera', alertId: alert.id, place: p && { floor: p.floor, x: p.x, z: p.z } });
+    add({ key: `alert${alert.id}`, title: `CCTV alert: ${p?.name ?? 'Unknown guest'}`, body: `${Math.round(alert.confidence * 100)}% sure. ${alert.reason}`, severity: 'warn', icon: 'camera', alertId: alert.id, place: p && { floor: p.floor, x: p.x, z: p.z } });
     if (hud.alertId === null && !game.ui.selection && !game.ui.build) hud.alertId = alert.id;
   });
   bus.on('cheaterCaught', ({ patron, confiscated }) => add({ key: `caught${patron.id}`, title: 'Cheat caught', body: `${patron.name}, ${short(confiscated)} confiscated`, severity: 'good', icon: 'check', place: { floor: patron.floor, x: patron.x, z: patron.z } }));
