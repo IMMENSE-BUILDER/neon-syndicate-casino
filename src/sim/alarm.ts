@@ -93,12 +93,15 @@ export class Alarm {
     const { rng, game } = ctx;
     const options: { at: Place; score: number }[] = prefer ? [{ at: prefer, score: 100 }] : [];
     const { w, d } = PLANS[a.floor];
+    // Raiders head for the money, so a cage is a poor place to hide.
+    const cages = ctx.state.buildings.filter((b) => b.kind === 'cashier' && b.floor === a.floor).map(buildingCentre);
     for (let i = 0; i < 14; i++) {
       const cx = rng.int(0, w - 1);
       const cz = rng.int(0, d - 1);
       if (!game.nav.walkable(a.floor, cx, cz, user)) continue;
       const at = cellToWorld(a.floor, cx, cz);
-      options.push({ at, score: this.clearance(at) - 0.45 * Math.hypot(at.x - a.x, at.z - a.z) });
+      const loot = cages.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < 9) ? 12 : 0;
+      options.push({ at, score: this.clearance(at) - 0.45 * Math.hypot(at.x - a.x, at.z - a.z) - loot });
     }
     options.sort((x, y) => y.score - x.score);
     for (const { at } of options.slice(0, 3)) {

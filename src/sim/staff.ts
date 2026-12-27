@@ -172,7 +172,7 @@ export class StaffOps {
     m.pose = cart ? 'pushCart' : 'sneak';
     m.task = cart ? `Guarding ${money(m.carrying)} until it is safe` : 'Sheltering until it is safe';
     if (mem.t > 0) return true;
-    if (this.inDanger(m)) {
+    if (this.inDanger(m) || ctx.alarm.floorHazard(m.floor)) {
       mem.t = 2;
       if (ctx.budget > 0 && (m.floor === 'B1' || ctx.alarm.threat(m, 0.5))) this.takeCover(m, mem);
       return true;

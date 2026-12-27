@@ -84,7 +84,7 @@ export class Fear {
       const exposed = ctx.alarm.threat(p, 0.5) !== null;
       if (wait <= 0 && exposed && ctx.budget > 0) this.bolt(p, m);
       else if (!exposed) m.t = Math.max(m.t, 3 + 5 * (1 - nerve(p)));
-    } else if (m.t <= 0) this.recover(p, m);
+    } else if (m.t <= 0 && !ctx.alarm.floorHazard(p.floor)) this.recover(p, m);
     return true;
   }
 
