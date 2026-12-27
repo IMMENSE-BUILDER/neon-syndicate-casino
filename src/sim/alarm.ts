@@ -137,18 +137,18 @@ export class Alarm {
   escape(a: AgentBase, user: NavUser, prefer: Place | null = null): Place | null {
     const { ctx } = this;
     const { rng, game } = ctx;
-    const options: { at: Place; score: number }[] = prefer ? [{ at: prefer, score: 100 }] : [];
+    const options: { at: Place; score: number }[] = prefer && this.crowd(a.id, prefer) < 4 ? [{ at: prefer, score: 100 }] : [];
     const { w, d } = PLANS[a.floor];
     // Raiders head for the money, so a cage is a poor place to hide.
     const cages = ctx.state.buildings.filter((b) => b.kind === 'cashier' && b.floor === a.floor).map(buildingCentre);
     const nooks = this.coverCells(a.floor);
-    for (let i = 0; i < 26; i++) {
-      const [cx, cz] = i < 20 && nooks.length ? rng.pick(nooks) : [rng.int(0, w - 1), rng.int(0, d - 1)];
+    for (let i = 0; i < 44; i++) {
+      const [cx, cz] = i < 36 && nooks.length ? rng.pick(nooks) : [rng.int(0, w - 1), rng.int(0, d - 1)];
       if (!game.nav.walkable(a.floor, cx, cz, user)) continue;
       const at = cellToWorld(a.floor, cx, cz);
       const loot = cages.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < 9) ? 12 : 0;
       // Far enough is far enough: past 15 m, cover and elbow room matter more.
-      const score = Math.min(15, this.clearance(at)) - 0.35 * Math.hypot(at.x - a.x, at.z - a.z) - loot + (this.covered(at) ? 6 : 0) - 2.5 * this.crowd(a.id, at) - (this.threat(at) ? 30 : 0);
+      const score = Math.min(15, this.clearance(at)) - 0.35 * Math.hypot(at.x - a.x, at.z - a.z) - loot + (this.covered(at) ? 6 : 0) - 4 * this.crowd(a.id, at) - (this.threat(at) ? 30 : 0);
       options.push({ at, score });
     }
     options.sort((x, y) => y.score - x.score);
@@ -161,6 +161,7 @@ export class Alarm {
       if (ctx.walk(a, spot, user) && !this.risky(a)) { this.hideouts.set(a.id, spot); return spot; }
     }
     a.path = [];
+    this.hideouts.set(a.id, { floor: a.floor, x: a.x, z: a.z });
     const c = worldToCell(a.floor, a.x, a.z);
     if (!game.nav.walkable(a.floor, c.cx, c.cz, user)) ctx.walk(a, ctx.stand(a.id, a.floor, a.x, a.z, user), user);
     return null;

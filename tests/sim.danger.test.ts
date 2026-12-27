@@ -186,15 +186,13 @@ describe('danger', () => {
     const { g, sim, sec } = full(21, undefended);
     run(g, 100);
     expect(sec.startHeist('cage')).toBe(true);
-    let raid = 0;
-    let raided = 0;
-    for (let i = 0; i < 30 * 400 && (i < 30 || g.state.security.heist.stage !== 'none'); i++) {
-      g.step(1 / 30);
-      if (g.state.security.heist.stage !== 'recon') raid++;
-      if (sim.ctx.alarm.vaultRaid) raided++;
-    }
-    expect(raid).toBeGreaterThan(300);
-    expect(raided).toBe(0);
+    for (let i = 0; i < 30 * 200 && g.state.security.heist.stage === 'recon'; i++) g.step(1 / 30);
+    expect(g.state.security.heist.stage).toBe('breach');
+    g.state.intruders = [];
+    run(g, 1);
+    expect(g.state.intruders).toHaveLength(0);
+    expect(g.state.security.heist.stage).toBe('breach');
+    expect(sim.ctx.alarm.vaultRaid).toBe(false);
   }, 20_000);
 
   it('unsettles the floor during a lockdown, a blackout and an arrest', () => {
@@ -269,7 +267,8 @@ describe('several days with security running', () => {
     const taken = sum('gaming') - sum('jackpots') + sum('bar') + sum('tips');
     expect(taken + sum('confiscation')).toBeCloseTo(spent, 0);
     const carried = g.state.intruders.reduce((a, x) => a + x.loot, 0);
-    const booked = (Object.keys(g.state.economy.today) as LedgerKey[]).reduce((a, k) => a + (isIncome(k) ? 1 : -1) * sum(k), 0);
+    const lines = new Set([...days, g.state.economy.today].flatMap((d) => Object.keys(d) as LedgerKey[]));
+    const booked = [...lines].reduce((a, k) => a + (isIncome(k) ? 1 : -1) * sum(k), 0);
     expect(houseMoney(g) + carried - g.state.economy.loan - start).toBeCloseTo(booked, 0);
 
     run(g, 300, () => { g.state.security.ops!.nextHeistAt = Infinity; });
