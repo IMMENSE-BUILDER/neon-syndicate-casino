@@ -134,7 +134,7 @@ export class CombatFxView implements View {
     }
     for (const { at, until } of opsOf(game.state).smoke) {
       if (at.floor !== floor) continue;
-      const g = rnd(0.42, 0.56);
+      const g = rnd(0.24, 0.34);
       const left = until - game.state.time;
       for (let k = 0; k < 2; k++) this.smoke.add({
         x: at.x + rnd(-1.9, 1.9), y: rnd(0.15, 1.3), z: at.z + rnd(-1.9, 1.9), vx: rnd(-0.25, 0.25), vy: rnd(0.05, 0.25), vz: rnd(-0.25, 0.25),
