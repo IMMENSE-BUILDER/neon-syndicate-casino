@@ -6,7 +6,7 @@ import { creditLimit, OVERDRAFT_LIMIT } from '../src/meta/economy';
 import { MILESTONES } from '../src/meta/milestones';
 import { rate } from '../src/meta/rating';
 import { parseSave, REJECTED_KEY, SAVE_KEY, snapshot } from '../src/meta/save';
-import type { EventKind, Patron } from '../src/core/types';
+import type { EventKind, Intruder, Patron } from '../src/core/types';
 
 const make = (): Game => new Game(starterState(7)).use(...createMetaSystems());
 const run = (g: Game, seconds: number): void => { for (let i = 0; i < seconds * 30; i++) g.step(1 / 30); };
@@ -168,6 +168,34 @@ describe('saves', () => {
       expect(localStorage.getItem(REJECTED_KEY)).toBe(text);
       expect(localStorage.getItem(SAVE_KEY)).toBeNull();
     }
+  });
+
+  it('returns looted cash, leaves auto staff unpinned and restores generator power', () => {
+    const s = starterState(7);
+    const auto = s.staff.find((m) => m.postId === null && s.buildings.some((b) => b.crew.includes(m.id))) ?? s.staff.find((m) => s.buildings.some((b) => b.crew.includes(m.id)))!;
+    auto.postId = null;
+    s.intruders = [{ id: 9998, loot: 7_000 } as Intruder];
+    s.security.power.B1 = false;
+    expect(parseSave(JSON.stringify(snapshot(s))).security.power.B1).toBe(false);
+    s.security.vaultUpgrades.generator = 1;
+    const back = parseSave(JSON.stringify(snapshot(s)));
+    expect(back.economy.vault).toBe(s.economy.vault + 7_000);
+    expect(back.staff.find((m) => m.id === auto.id)!.postId).toBeNull();
+    expect(back.security.power.B1).toBe(true);
+  });
+
+  it('stops saving once another tab has saved, and counts only real cheats', () => {
+    const g = make();
+    g.state.totals.ejected = 3;
+    run(g, 2);
+    expect(g.state.economy.milestones).not.toContain('cheats-3');
+    for (let i = 0; i < 3; i++) g.bus.emit('cheaterCaught', { patron: { id: i } as Patron, confiscated: 1 });
+    run(g, 2);
+    expect(g.state.economy.milestones).toContain('cheats-3');
+    localStorage.setItem(SAVE_KEY, 'newer');
+    meta(g).yieldToOtherTab();
+    meta(g).save();
+    expect(localStorage.getItem(SAVE_KEY)).toBe('newer');
   });
 
   it('stops writing once abandoned', () => {
