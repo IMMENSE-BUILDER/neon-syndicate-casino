@@ -3,7 +3,7 @@ import { CATEGORIES } from '../core/catalog';
 import { FLOORS } from '../core/types';
 import type { ViewFactory } from '../engine/view';
 import { EVENT_INFO } from '../meta/events';
-import { loadProblem } from '../meta/save';
+import { loadProblem, SAVE_KEY } from '../meta/save';
 import { createBanner, createSquad } from './crisis';
 import { createCctvCard } from './cctvCard';
 import { clock, h, icon, setAttr, setText } from './dom';
@@ -111,6 +111,7 @@ export const createUiViews: ViewFactory = (ctx) => {
 
   const saveNow = (): void => hud.meta?.save();
   addEventListener('pagehide', saveNow);
+  addEventListener('storage', (e) => { if (e.key === SAVE_KEY || e.key === null) hud.meta?.yieldToOtherTab(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
   for (const k of ['selection', 'floorChanged', 'overlay', 'buildingUpgraded', 'buildingRemoved', 'lockdown'] as const) game.bus.on(k, () => hud.refresh());

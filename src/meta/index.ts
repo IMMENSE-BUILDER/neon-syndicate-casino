@@ -36,6 +36,13 @@ export class MetaSystem implements System {
     if (this.sinceSave >= AUTOSAVE_SECONDS) this.save();
   }
 
+  /** Another tab wrote the save, so this one must stop overwriting it. */
+  yieldToOtherTab(): void {
+    if (this.retired) return;
+    this.retired = true;
+    this.game.bus.emit('notify', { title: 'Playing in another tab', body: 'This tab no longer saves. Reload it to continue from the latest save.', severity: 'warn' });
+  }
+
   save(): void {
     this.sinceSave = 0;
     if (this.retired) return;
