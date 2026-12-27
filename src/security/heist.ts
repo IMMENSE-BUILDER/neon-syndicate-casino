@@ -16,7 +16,7 @@ const HIDEOUT: [number, number][] = [[40, 26], [35, 26]];
 const cell = (l: { floor: Place['floor']; cells: { cx: number; cz: number }[] }): Place => cellToWorld(l.floor, l.cells[0].cx, l.cells[0].cz);
 
 const INTEL: Record<HeistStyle, string> = {
-  assault: 'They will come straight through the B1 service door.',
+  assault: 'They want the B1 service door. If nobody opens it for them, they will use the storm drain in the west.',
   tunnel: 'They are digging in through the storm drain. Hold the west checkpoint.',
   smoke: 'They are bringing smoke. Hold back from the doors, or fight up close.',
   charges: 'They have shaped charges. Keep guards clear of the blast doors.',
