@@ -49,7 +49,7 @@ function coneGeometry(rays: number[]): THREE.BufferGeometry {
   const rim = (i: number, y: number, cap = Infinity): number[] => {
     const a = ((i % RAYS) / RAYS) * Math.PI * 2;
     const r = Math.min(cap, Math.max(0.05, rays[i % RAYS] - 0.03));
-    return [Math.cos(a) * r, y, Math.sin(a) * r];
+    return [Math.sin(a) * r, y, Math.cos(a) * r];
   };
   for (let i = 0; i < RAYS; i++) {
     const u = i / RAYS;
