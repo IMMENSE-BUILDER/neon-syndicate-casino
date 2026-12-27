@@ -184,6 +184,9 @@ export class Furniture {
     for (const p of [this.reels, this.rotor, this.balls, this.cards, this.chips, ...Object.values(this.water)]) this.root.add(p.mesh);
   }
 
+  /** Changes whenever the drawn layout does. */
+  get layout(): string { return this.key; }
+
   /** Play the drop-in for a new item, or the gilded flash after an upgrade. */
   pop(id: number): void { this.born.set(id, 0); this.flash.set(id, 1.6); }
   glow(id: number): void { this.flash.set(id, 2.4); }
@@ -260,7 +263,7 @@ export class Furniture {
       if (b.kind === 'chandelier' || b.kind === 'camera' || b.kind === 'palm') continue;
       const p = new Pool(model(b.kind, b.level).solid, this.mats.furniture, b.items.length);
       p.begin();
-      for (const it of b.items) p.push(buildingMatrix(it, this.m), 0.55, 0, 0, 0);
+      for (const it of b.items) p.push(buildingMatrix(it, this.m), 0.45);
       p.end();
       p.mesh.layers.set(1);
       g.add(p.mesh);

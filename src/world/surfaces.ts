@@ -15,6 +15,8 @@ export const S = {
   blackMetal: surf('#16181c', 0.4, 0.7),
   blackGloss: surf('#0c0b10', 0.14, 0.1),
   plastic: surf('#23242a', 0.5),
+  /** Darker stone for counters that sit right under lamps. */
+  counter: surf('#8f7f6c', 0.2, 0, { layer: Layer.marble, scale: 0.4 }),
   marble: surf('#ffffff', 0.16, 0, { layer: Layer.marble, scale: 0.4 }),
   blackMarble: surf('#ffffff', 0.13, 0, { layer: Layer.blackMarble, scale: 0.4 }),
   leatherRed: surf('#7a0f1a', 0.42, 0, { layer: Layer.leather, scale: 1.5 }),

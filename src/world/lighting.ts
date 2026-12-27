@@ -91,9 +91,9 @@ export class Lighting {
     // Tubes stutter while the supply comes back.
     const flicker = on && this.power < 0.85 && Math.sin(performance.now() * 0.045) > 0.3 ? 0.35 : 1;
     const p = this.power * flicker;
-    const lock = game.state.security.lockdown && floor === 'B1' ? 1 : game.state.security.lockdown ? 0.35 : on ? 0 : 0.16;
+    const lock = game.state.security.lockdown && floor === 'B1' ? 1 : game.state.security.lockdown ? 0.75 : on ? 0 : 0.16;
     this.alarm += (lock - this.alarm) * (1 - Math.exp(-dt * 4));
-    const dim = floor === 'B1' ? 1 - this.alarm * 0.45 : 1;
+    const dim = 1 - this.alarm * (floor === 'B1' ? 0.45 : 0.6);
     this.first = false;
 
     this.hemi.color.copy(n.sky); this.hemi.groundColor.copy(n.ground);
@@ -105,7 +105,7 @@ export class Lighting {
     const u = mats.uniforms;
     u.uPower.value = p;
     u.uNeon.value = n.neon;
-    u.uFieldGain.value.copy(n.lamp);
+    u.uFieldGain.value.copy(n.lamp).multiplyScalar(dim);
     u.uAlarm.value = this.alarm;
     this.aimSun();
   }

@@ -2,10 +2,13 @@ import { PLANS } from '../core/floors';
 import { FLOORS, type Agent, type FloorId } from '../core/types';
 import type { View, ViewContext } from '../engine/view';
 import { Characters } from './characters';
+import { Effects } from './effects';
 import { Furniture, SharedParts } from './furniture';
+import { Ghost, Rings } from './ghost';
 import { LightField, type Splat } from './lightfield';
 import { Lighting } from './lighting';
 import { Materials } from './material';
+import * as THREE from 'three';
 import type { Shell } from './shell';
 import { MainShell } from './shellMain';
 import { MezzShell } from './shellMezz';
@@ -19,6 +22,10 @@ export class WorldView implements View {
   private fields: Record<FloorId, LightField>;
   private furniture: Record<FloorId, Furniture>;
   private people: Characters;
+  private ghost: Ghost;
+  private rings: Rings;
+  private effects: Effects;
+  private backdrop: { group: THREE.Group; key: string } | null = null;
   private lighting: Lighting;
   private lit = new Set<FloorId>();
 
@@ -37,7 +44,14 @@ export class WorldView implements View {
       this.fields[f] = new LightField(PLANS[f].w, PLANS[f].d);
     }
     this.people = new Characters(game, this.mats);
-    stage.scene.add(this.people.root);
+    this.ghost = new Ghost(game, this.mats);
+    this.rings = new Rings(game, this.people);
+    this.effects = new Effects(game, this.mats, stage.camera);
+    stage.scene.add(this.people.root, this.ghost.root, this.rings.root, this.effects.root);
+    const on = (b: { floor: FloorId }): Furniture => this.furniture[b.floor];
+    game.bus.on('buildingPlaced', ({ building }) => on(building).pop(building.id));
+    game.bus.on('buildingUpgraded', ({ building }) => on(building).glow(building.id));
+    game.bus.on('buildingStatus', ({ building }) => this.lit.delete(building.floor));
     stage.canvas.addEventListener('webglcontextrestored', () => { this.lighting.restore(); this.lit.clear(); });
     game.bus.on('wingUnlocked', () => this.lit.clear());
   }
@@ -58,6 +72,10 @@ export class WorldView implements View {
     set.update(dt, simDt, game.state.security.power[floor]);
     shell.update(dt, rig.yaw, agents, game.state);
     this.people.update(simDt, dt, floor, agents);
+    this.ghost.update(dt);
+    this.rings.update(dt);
+    this.effects.update(dt);
+    if (floor === '2F') this.syncBackdrop();
     this.lighting.update(dt, floor);
     if (!this.lit.has(floor)) {
       const splats: Splat[] = [...shell.splats(game.state), ...set.splats()];
@@ -66,6 +84,21 @@ export class WorldView implements View {
     }
     u.uField.value = this.fields[floor].target.texture;
     u.uFieldSize.value.set(PLANS[floor].w, PLANS[floor].d);
-    this.lighting.reflect([]);
+    this.lighting.reflect([this.ghost.root, this.rings.root]);
+  }
+
+  /** Main-floor furniture seen from the balcony, refreshed when that layout changes. */
+  private syncBackdrop(): void {
+    const { game } = this.ctx;
+    const main = this.furniture['1F'];
+    main.sync(game.state.buildings);
+    const key = main.layout;
+    if (this.backdrop?.key === key) return;
+    const below = (this.shells['2F'] as MezzShell).below;
+    this.backdrop?.group.traverse((o) => { if (o instanceof THREE.InstancedMesh) { o.geometry.dispose(); o.dispose(); } });
+    this.backdrop?.group.removeFromParent();
+    this.backdrop = { group: main.backdrop(), key };
+    below.add(this.backdrop.group);
+    this.lit.delete('1F');
   }
 }

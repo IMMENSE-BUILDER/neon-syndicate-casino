@@ -245,7 +245,7 @@ function cashier(l: Level): Model {
   const trim = pick(l, S.brass, S.brass, S.gold);
   b.box(S.mahogany, 5.9, 0.06, 2.8, 0, 0, -0.05, 0.02).box(S.blackMarble, 5.94, 0.14, 0.12, 0, 0, 0.94, 0.02);
   // Counter with panels.
-  b.box(S.mahogany, 5.9, 0.98, 0.42, 0, 0.06, 0.7, 0.02).box(l === 3 ? S.blackMarble : S.marble, 6.0, 0.07, 0.62, 0, 1.03, 0.7, 0.025);
+  b.box(S.mahogany, 5.9, 0.98, 0.42, 0, 0.06, 0.7, 0.02).box(l === 3 ? S.blackMarble : S.counter, 6.0, 0.07, 0.62, 0, 1.03, 0.7, 0.025);
   for (let i = 0; i < 6; i++) {
     const x = -2.45 + i * 0.98;
     b.box(S.mahoganyDark, 0.8, 0.66, 0.03, x, 0.2, 0.915, 0.02);
@@ -288,7 +288,7 @@ function cashier(l: Level): Model {
     b.quad(surf('#fff', 0.4, 0, { art: 'crest', layer: Layer.neon, emis: 1.8 }), 0.62, 0.62, 0, 3.12, 0.78).box(S.neonPink, 5.9, 0.025, 0.025, 0, 2.52, 0.76);
     for (const x of [-2.9, 2.9]) b.lathe(S.gold, [[0.12, 2.6], [0.05, 2.7], [0.13, 2.86], [0.02, 3.05]], x, 0, 0.7, 14);
   }
-  return { solid: b.build(), glass: l > 1 ? glass.build() : null, light: [shade(6, 2.9), light(3.4, AMBER, 1.0 + l * 0.15, -1.5, 0.5), light(3.4, AMBER, 1.0 + l * 0.15, 1.5, 0.5)] };
+  return { solid: b.build(), glass: l > 1 ? glass.build() : null, light: [shade(6, 2.9), light(3.4, AMBER, 0.55 + l * 0.1, -1.5, 0.5), light(3.4, AMBER, 0.55 + l * 0.1, 1.5, 0.5)] };
 }
 
 const BOTTLES = ['#6a2a08', '#a85810', '#1a5a2a', '#d08a24', '#3a1408', '#a01c28', '#e8dcb8', '#24427a'];
@@ -302,7 +302,7 @@ function bar(l: Level): Model {
   const b = new Builder();
   const glass = new Builder();
   const trim = pick(l, S.brass, S.brass, S.gold);
-  const top = pick(l, S.ebony, S.marble, S.blackMarble);
+  const top = pick(l, S.ebony, S.counter, S.blackMarble);
   // A staff gate stays open at the back.
   const from = Math.PI + 0.24, len = Math.PI * 2 - 0.48;
   const ring = (s: Surface, pts: [number, number][]): void => { b.lathe(s, pts, 0, 0, 0, 64, from, len); };
@@ -350,7 +350,7 @@ function bar(l: Level): Model {
     b.torus(S.gold, 1.6, 0.035, 0, 2.5, 0, 56).torus(S.neonPink, 1.66, 0.016, 0, 2.5, 0, 56);
     glass.add(new THREE.RingGeometry(1.05, 1.6, 48).rotateX(-Math.PI / 2).translate(0, 2.5, 0), surf('#ffd9a0', 0.05, 0.2));
   }
-  return { solid: b.build(), glass: l === 3 ? glass.build() : null, light: [{ x: 0, z: 0, rx: 2.9, rz: 2.9, ao: 1.3 }, light(5.6, AMBER, 1.5 + l * 0.25)] };
+  return { solid: b.build(), glass: l === 3 ? glass.build() : null, light: [{ x: 0, z: 0, rx: 2.9, rz: 2.9, ao: 1.3 }, light(5.6, AMBER, 0.7 + l * 0.12)] };
 }
 
 function lounge(l: Level): Model {
@@ -367,7 +367,7 @@ function lounge(l: Level): Model {
     b.box(surf(pick(l, '#c79a3a', '#c79a3a', '#7c1220'), 0.7, 0, { layer: Layer.fabric, scale: 2 }), 0.32, 0.3, 0.1, s * 1.22, 0.46, -1.0, 0.045);
   }
   const table = (x: number): void => {
-    b.lathe(trim, [[0.26, 0], [0.26, 0.03], [0.05, 0.07], [0.04, 0.5], [0.12, 0.55]], x, 0, 0.35, 18).lathe(pick(l, S.ebony, S.marble, S.blackMarble), [[0, 0.55], [0.4, 0.55], [0.42, 0.575], [0.4, 0.6], [0, 0.6]], x, 0, 0.35, 28);
+    b.lathe(trim, [[0.26, 0], [0.26, 0.03], [0.05, 0.07], [0.04, 0.5], [0.12, 0.55]], x, 0, 0.35, 18).lathe(pick(l, S.ebony, S.counter, S.blackMarble), [[0, 0.55], [0.4, 0.55], [0.42, 0.575], [0.4, 0.6], [0, 0.6]], x, 0, 0.35, 28);
     b.cyl(S.crystal, 0.04, 0.05, 0.08, x + 0.16, 0.6, 0.28, 10).sphere(S.bulb, 0.025, x + 0.16, 0.7, 0.28, 1.6, 6);
     b.lathe(S.chrome, [[0.06, 0.6], [0.09, 0.78], [0.1, 0.8]], x - 0.12, 0, 0.36, 14);
     b.at(x - 0.12, 0.66, 0.36, () => b.cyl(surf('#16401e', 0.15), 0.035, 0.035, 0.18, 0, 0, 0, 8).cyl(surf('#16401e', 0.15), 0.033, 0.013, 0.07, 0, 0.18, 0, 8).cyl(S.gold, 0.015, 0.015, 0.06, 0, 0.25, 0, 8), 0, 0, 0.3);

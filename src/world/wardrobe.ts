@@ -12,7 +12,7 @@ export interface Look {
 }
 
 const SKIN = ['#f0c8a8', '#e4b08a', '#d29a70', '#b87a4e', '#8e5a36', '#6a4028', '#4a2c1c'];
-const HAIR = ['#14100e', '#241812', '#3c2414', '#5e3a1e', '#8a5a2a', '#c49a56', '#8a8782', '#c8c4bc', '#6e2412'];
+const HAIR = ['#14100e', '#241812', '#3c2414', '#5e3a1e', '#8a5a2a', '#c49a56', '#5a5652', '#5a2414'];
 const SUIT = ['#1a1c24', '#22262e', '#1c2438', '#2e2c30', '#3a3630', '#3c3f46', '#4a3a2c', '#28323a', '#4a4e56'];
 const GOWN = ['#8a0c1c', '#0f2f5e', '#123c2c', '#1a1218', '#b08a3e', '#5a1450', '#c8c2b6', '#0e4a58', '#a02c4e', '#7a6ab0'];
 const CASUAL = ['#7a8a9c', '#b8a88a', '#5c6e54', '#a4503c', '#d4cec0', '#2e4a6a', '#8a3a48', '#c49038', '#3c3c42', '#6a94a8', '#d8b0a0', '#4a6a5a'];
@@ -47,7 +47,7 @@ export function lookOf(a: Agent, underground: boolean): Look {
     case 'technician': outfit = 'coverall'; main = '#3a5a86'; accent = '#e07a1c'; hair = 'cap'; female = false; break;
     case 'guard':
       female = false; extras.push('earpiece');
-      if (underground) { outfit = 'tactical'; main = '#23344c'; second = '#18202c'; accent = '#d8e2ec'; hair = 'cap'; }
+      if (underground) { outfit = 'tactical'; main = '#23344c'; second = '#18202c'; accent = '#2f4058'; hair = 'cap'; }
       else { outfit = 'suit'; main = '#101216'; second = '#101216'; shirt = '#e8eaee'; accent = '#101216'; }
   } else if (a.disguised) {
     outfit = a.job === 'saboteur' ? 'coverall' : 'suit'; female = false;
@@ -59,9 +59,9 @@ export function lookOf(a: Agent, underground: boolean): Look {
   }
   second ||= main;
   hair ??= female ? pick(['long', 'long', 'bun', 'bob'], 3) : pick(['crop', 'crop', 'part', 'part', 'bald'], 3);
-  const old = hair === 'bald' ? 0.4 : 0.16;
+  const old = hair === 'bald' ? 0.4 : 0.1;
   const tone = Math.floor(r(2) * SKIN.length);
-  const strand = r(4) < old ? pick(['#8a8782', '#c8c4bc'], 12) : tone > 3 ? HAIR[Math.floor(r(4) * 3)] : pick(HAIR, 4);
+  const strand = r(4) < old ? pick(['#6a6762', '#94908a'], 12) : tone > 3 ? HAIR[Math.floor(r(4) * 3)] : pick(HAIR, 4);
   return {
     outfit, hair, female, extras,
     colors: [SKIN[tone], strand, main, second, shirt, accent].map((c) => new THREE.Color(c)),

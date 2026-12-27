@@ -29,11 +29,14 @@ export interface WorldUniforms {
 const FIELD_GLSL = /* glsl */ `
 uniform sampler2D uField; uniform vec2 uFieldSize; uniform vec3 uFieldGain; uniform float uPower; uniform float uTime; uniform float uNeon; uniform float uAlarm;
 varying vec3 vW;
+// Lower storeys and cut rock sink into darkness.
+#define DEPTH_FADE mix(1.0, 0.3, 1.0 - smoothstep(-3.2, -1.2, vW.y))
 vec4 lampField(vec3 p, vec3 n) {
   if (p.y < -0.9) return vec4(uFieldGain * uPower * vec3(0.3, 0.18, 0.2), 0.0);
   vec4 f = texture2D(uField, (p.xz + n.xz * 0.35) / uFieldSize + 0.5);
   float up = 0.5 + 0.5 * n.y;
   f.rgb *= uFieldGain * uPower * mix(0.42, 1.0, up) * mix(0.8, 1.15, smoothstep(0.0, 2.4, p.y));
+  f.rgb /= 1.0 + max(f.r, max(f.g, f.b)) * 0.3 * smoothstep(0.3, 0.9, p.y);
   f.rgb += vec3(1.6, 0.05, 0.03) * uAlarm * (0.55 + 0.45 * sin(uTime * 5.0 + p.x * 0.12)) * (0.6 + 0.4 * up);
   f.a = 1.0 - exp(-f.a * (1.0 - smoothstep(0.0, 1.0, p.y)) * mix(0.55, 1.0, up));
   return f;
@@ -164,6 +167,7 @@ totalEmissiveRadiance += glow * vPbr.z * lit * (layer == ${Layer.neon} ? uNeon :
 float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
 outgoingLight += vState.y * vec3(1.0, 0.72, 0.28) * (0.08 + rim * 0.9);
 ${p.ghost ? 'outgoingLight = mix(outgoingLight, uTint * (0.35 + rim * 1.6 + 0.12 * sin(vW.y * 26.0 - uTime * 5.0)), 0.62);' : ''}
+outgoingLight *= DEPTH_FADE;
 #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => `nsc-${JSON.stringify(p)}`;
@@ -206,6 +210,7 @@ if (gRefl > 0.001 && vW.y > -0.9) {
   vec3 mir = textureLod(uRefl, ruv, gBlur).rgb * 0.6 + textureLod(uRefl, ruv, gBlur + 1.8).rgb * 0.4;
   outgoingLight += min(mir, vec3(5.0)) * gRefl;
 }
+outgoingLight *= DEPTH_FADE;
 #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => `nsc-floor-${kind}`;
