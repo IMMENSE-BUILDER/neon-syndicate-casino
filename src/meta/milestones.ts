@@ -39,7 +39,7 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: 'house', name: 'House of Whales', summary: 'Attract big money and protect it.', items: [
-      { id: 'vault-5m', title: 'Heavy Pallets', goal: 'Hold $5M in the vault', reward: 80_000, format: 'money', progress: (s) => [s.economy.vault, 5_000_000] },
+      { id: 'vault-3m', title: 'Heavy Pallets', goal: 'Hold $3M in the vault', reward: 80_000, format: 'money', progress: (s) => [s.economy.vault, 3_000_000] },
       { id: 'heist-1', title: 'Not Tonight', goal: 'Repel a rival heist', reward: 120_000, progress: (s) => [s.totals.heistsRepelled, 1] },
       { id: 'vault-kit', title: 'Hardened Vault', goal: 'Buy every vault upgrade once', reward: 100_000, progress: (s) => [vaultLevels(s).filter((v) => v > 0).length, 4] },
       starGoal('star-4', 'Four-Star Palace', 4, 250_000),
@@ -49,7 +49,7 @@ export const CHAPTERS: Chapter[] = [
     id: 'crown', name: 'The Syndicate Crown', summary: 'Finish the resort and hold five stars.', items: [
       { id: 'wings-all', title: 'Every Door Open', goal: 'Open all wings', reward: 200_000, progress: (s) => [s.wings.length, WINGS.length] },
       { id: 'level3-20', title: 'Nothing but the Best', goal: 'Have 20 items at level 3', reward: 250_000, progress: (s) => [atLevel(s, 3), 20] },
-      { id: 'vault-20m', title: 'Twenty Million Deep', goal: 'Hold $20M in the vault', reward: 400_000, format: 'money', progress: (s) => [s.economy.vault, 20_000_000] },
+      { id: 'vault-8m', title: 'Eight Million Deep', goal: 'Hold $8M in the vault', reward: 400_000, format: 'money', progress: (s) => [s.economy.vault, 8_000_000] },
       starGoal('star-5', 'Five-Star Syndicate', 5, 1_000_000),
     ],
   },

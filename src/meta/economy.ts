@@ -7,7 +7,7 @@ import { rate } from './rating';
 const LEVEL_UPKEEP = [0, 1, 1.5, 2.2];
 /** One-off investments that would distort the operating profit figure. */
 const CAPITAL: LedgerKey[] = ['construction', 'upgrades', 'hiring', 'sale', 'event'];
-const SMOOTH_MINUTES = 25;
+const SMOOTH_MINUTES = 60;
 const STAR_MINUTES = 150;
 export const INTEREST_PER_DAY = 0.05;
 const DAY_HOURS = 14;

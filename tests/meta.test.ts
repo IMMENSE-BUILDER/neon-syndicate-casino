@@ -21,10 +21,10 @@ describe('economy', () => {
   it('charges wages and upkeep over time and reports a matching net rate', () => {
     const g = make();
     const cash = g.state.economy.cash;
-    run(g, 120);
+    run(g, 300);
     const { today, netPerMin } = g.state.economy;
     expect(cash + (today.event ?? 0) - g.state.economy.cash).toBeCloseTo(today.wages! + today.upkeep!, 4);
-    const perMinute = (today.wages! + today.upkeep!) / 120;
+    const perMinute = (today.wages! + today.upkeep!) / 300;
     expect(netPerMin).toBeLessThan(0);
     expect(Math.abs(netPerMin + perMinute)).toBeLessThan(perMinute * 0.05);
   });
