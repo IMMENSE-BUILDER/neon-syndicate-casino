@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { CHECKPOINTS } from '../src/core/floors';
 import { Rng } from '../src/core/rng';
 import type { Building, GameEvents, Patron, PatronTier, VaultUpgrade } from '../src/core/types';
+import { engage } from '../src/security/combat';
+import { go } from '../src/security/movement';
 import { BARRICADES } from '../src/security/tuning';
 import { deal, guards, rig, seat, setGuards, sweep, type Rig } from './fixtures/security';
 
@@ -176,6 +178,31 @@ describe('heists', () => {
     expect(dark(0)).toBe(Infinity);
   }, 60_000);
 
+  it('does not call it a win while the last raider is on their way in', () => {
+    const r = rig(21, (s) => setGuards(s, 0));
+    let over = false;
+    r.game.bus.on('heistEnded', () => { over = true; });
+    r.sec.startHeist('vault');
+    r.run(300, () => r.game.state.security.heist.stage === 'breach');
+    const plan = r.game.state.security.ops!.heist!;
+    r.game.state.intruders.length = 0;
+    plan.waves = ['gunman'];
+    plan.crewSize = 1;
+    r.run(40, () => plan.waves.length === 0);
+    expect(r.game.state.intruders).toHaveLength(1);
+    expect(over).toBe(false);
+  });
+
+  it('still arrests an exposed saboteur during a lockdown', () => {
+    const r = rig(21);
+    r.sec.startHeist('vault');
+    const [i] = r.game.state.intruders;
+    i.disguised = false;
+    r.sec.setLockdown(true);
+    expect(r.run(40, () => i.pose === 'escorted')).toBe(true);
+    expect(r.game.state.security.heist.stage).toBe('recon');
+  });
+
   it('survives a save and reload in the middle of a raid', () => {
     const r = rig(21, (s) => setGuards(s, 6));
     r.sec.startHeist('vault');
@@ -187,6 +214,16 @@ describe('heists', () => {
     expect(again.run(700, () => again.game.state.security.heist.stage === 'none')).toBe(true);
     expectClean(again);
   }, 30_000);
+});
+
+it('resumes a walk that a firefight interrupted', () => {
+  const { game } = rig(5);
+  const g = guards(game)[0];
+  const goal = { floor: g.floor, x: g.x + 8, z: g.z };
+  for (let k = 0; k < 20; k++) go(game, g, goal, 2, 1 / 30, 'staff');
+  engage(game, g, [{ ...g, id: 9999, type: 'intruder', x: g.x + 3 } as never], 1 / 30, 0);
+  expect(engage(game, g, [], 1 / 30, 3)).toBe(false);
+  expect(go(game, g, goal, 2, 1 / 30, 'staff')).toBe('moving');
 });
 
 it('rally points move the guards', () => {
