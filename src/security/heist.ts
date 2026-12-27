@@ -426,7 +426,12 @@ export class Heist {
   private returnBag(game: Game, k: number): void {
     const s = game.state;
     const [b] = opsOf(s).bags.splice(k, 1);
-    if (opsOf(s).heist?.target === 'cage') s.economy.cageCash += b.amount; else s.economy.vault += b.amount;
+    const plan = opsOf(s).heist;
+    if (plan?.target !== 'cage') { s.economy.vault += b.amount; return; }
+    const drawn = Math.min(b.amount, plan.drawn);
+    plan.drawn -= drawn;
+    s.economy.cash += drawn;
+    s.economy.cageCash += b.amount - drawn;
   }
 
   // ---------------------------------------------------------------- aftermath

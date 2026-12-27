@@ -3,7 +3,7 @@ import { createGame } from '../src/createGame';
 import { cellToWorld } from '../src/core/floors';
 import { starterState } from '../src/core/starter';
 import type { GameEvents, GameState, Intruder } from '../src/core/types';
-import { shootOnTheRun, stance, type Combatant } from '../src/security/combat';
+import { hurt, shootOnTheRun, stance, type Combatant } from '../src/security/combat';
 import type { HeistStyle } from '../src/security/ops';
 import type { SecuritySystem } from '../src/security/system';
 import { STYLES } from '../src/security/tuning';
@@ -199,6 +199,24 @@ describe('cage raids', () => {
     const { stolen } = r.game.state.security.heist;
     expect(stolen).toBeGreaterThan(limit * 0.9);
     expect(stolen).toBeLessThanOrEqual(limit);
+  }, 20_000);
+
+  it('return recovered operating cash to the operating account', () => {
+    const r = rig(41, (s) => { setGuards(s, 0); s.economy.cageCash = 5_000; });
+    const { economy: e, security } = r.game.state;
+    let spent = 0;
+    const { charge } = r.game;
+    r.game.charge = (key, n) => { spent += n; charge.call(r.game, key, n); };
+    const { cash } = e;
+    r.sec.startHeist('cage');
+    expect(r.run(700, () => raiders(r).some((i) => i.loot > 5_000))).toBe(true);
+    expect(e.cash).toBeLessThan(cash - spent);
+    for (const i of raiders(r)) hurt(r.game, i, 1e6);
+    security.ops!.heist!.waves = [];
+    expect(r.run(60, () => security.heist.stage === 'none')).toBe(true);
+    expect(security.heist.stolen).toBe(0);
+    expect(e.cash).toBeCloseTo(cash - spent, 0);
+    expect(e.cageCash).toBeCloseTo(5_000, 0);
   }, 20_000);
 
   it('come up now and then, but never first', () => {
