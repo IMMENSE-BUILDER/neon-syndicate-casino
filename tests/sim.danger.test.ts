@@ -119,35 +119,36 @@ describe('danger', () => {
     const { g, sim } = make();
     run(g, 150);
     const b = g.state.buildings.find((x) => x.floor === '1F' && x.kind === 'roulette')!;
+    const alarm = (): void => { fire(g, spotToWorld(b, { x: 0, z: 0, face: 0 })); run(g, 1); };
+    alarm();
     const p = g.state.patrons.find((x) => x.floor === '2F' && x.state === 'playing')!;
     sim.patrons.release(p);
     Object.assign(p, { state: 'queueing', targetId: b.id, path: [] });
     sim.ctx.queues.set(b.id, [p.id]);
-    for (let i = 0; i < 4; i++) { fire(g, spotToWorld(b, { x: 0, z: 0, face: 0 })); run(g, 1); }
+    for (let i = 0; i < 4; i++) alarm();
     expect(sim.ctx.freeSeat(b)).toBeGreaterThanOrEqual(0);
     expect(p.seat).toBeNull();
     expect(sim.ctx.queues.get(b.id)).toContain(p.id);
   });
 
   it('makes friends elsewhere follow a guest who runs out', () => {
-    let followed = 0;
-    for (const seed of [7, 8, 9]) {
-      const { g, sim } = make(seed);
-      run(g, 150);
-      const calm = new Map(g.state.patrons.map((p) => [p.id, sim.ctx.pm.get(p.id)!.leaveAt]));
-      fire(g, cellToWorld('1F', 32, 26));
-      run(g, 2);
-      for (const p of g.state.patrons) {
-        if (p.thought !== 'Out! Everybody out!') continue;
-        for (const o of g.state.patrons) {
-          const m = sim.ctx.pm.get(o.id)!;
-          if (o === p || o.party === undefined || o.party !== p.party || m.reason || calm.get(o.id)! < g.state.time + 100) continue;
-          expect(m.leaveAt).toBeLessThan(g.state.time + 100);
-          followed++;
-        }
-      }
-    }
-    expect(followed).toBeGreaterThan(0);
+    const { g, sim } = make();
+    run(g, 150);
+    const { pm, parties } = sim.ctx;
+    const at = cellToWorld('1F', 32, 26);
+    const alone = g.state.patrons.filter((p) => p.party === undefined && !pm.get(p.id)!.reason);
+    const far = alone.filter((p) => p.floor === '2F');
+    const pairs = alone.filter((p) => p.floor === '1F' && Math.hypot(p.x - at.x, p.z - at.z) < 18).slice(0, far.length).map((p, i) => [p, far[i]] as const);
+    pairs.forEach(([p, o], i) => {
+      p.party = o.party = 90_000 + i;
+      parties.set(p.party, new Set([p.id, o.id]));
+      pm.get(o.id)!.leaveAt = g.state.time + 500;
+    });
+    fire(g, at);
+    run(g, 2);
+    const fled = pairs.filter(([p]) => p.state === 'leaving');
+    expect(fled.length).toBeGreaterThan(0);
+    for (const [, o] of fled) expect(pm.get(o.id)!.leaveAt).toBeLessThan(g.state.time + 100);
   });
 
   it('empties the vault level when a crew breaks in, without losing the cart', () => {
