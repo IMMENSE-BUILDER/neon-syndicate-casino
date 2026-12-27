@@ -172,6 +172,37 @@ describe('crew styles', () => {
   }, 20_000);
 });
 
+describe('cage raids', () => {
+  it('empty the notes and drawers, never more than was there', () => {
+    const r = rig(41, (s) => { setGuards(s, 0); s.economy.cageCash = 20_000; });
+    const e = r.game.state.economy;
+    const { charge } = r.game;
+    let spent = 0;
+    r.game.charge = (key, n) => { spent += n; charge.call(r.game, key, n); };
+    const before = e.cash + e.cageCash;
+    const { vault } = e;
+    r.sec.startHeist('cage');
+    expect(r.run(700, () => r.game.state.security.heist.stage === 'none')).toBe(true);
+    const { stolen } = r.game.state.security.heist;
+    expect(stolen).toBeGreaterThan(50_000);
+    expect(stolen).toBeLessThan(before * 0.3);
+    expect(e.vault).toBe(vault);
+    expect(e.cash + e.cageCash).toBeCloseTo(before - stolen - spent, 0);
+  }, 20_000);
+
+  it('come up now and then, but never first', () => {
+    const count = (first: boolean): number => Array.from({ length: 40 }, (_, seed) => {
+      const r = rig(seed);
+      if (!first) r.game.state.security.ops!.lastRaidAt = 0;
+      r.sec.startHeist();
+      return r.game.state.security.ops!.heist!.target === 'cage';
+    }).filter(Boolean).length;
+    expect(count(true)).toBe(0);
+    expect(count(false)).toBeGreaterThan(3);
+    expect(count(false)).toBeLessThan(20);
+  });
+});
+
 describe('rally points', () => {
   const at = (style: HeistStyle, cell: [number, number]): number => {
     const r = rig(41, (s) => setGuards(s, 0));
