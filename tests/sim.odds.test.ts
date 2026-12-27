@@ -77,6 +77,21 @@ describe('poker table', () => {
     });
     expect(hands).toBeGreaterThan(0);
   });
+
+  it('hands the ante back when only one player is left', () => {
+    const { g, sim } = make(7);
+    const table = g.state.buildings.find((b) => b.kind === 'poker')!;
+    for (let i = 0; i < 840 * 30 && table.round.phase !== 'playing'; i++) g.step(1 / 30);
+    expect(table.round.phase).toBe('playing');
+    const [last, ...others] = g.state.patrons.filter((p) => p.targetId === table.id && sim.ctx.pm.get(p.id)!.bet > 0);
+    for (const p of others) sim.patrons.release(p);
+    const { bankroll } = last;
+    table.round.t = table.round.duration;
+    sim.rounds.update(1 / 30);
+    expect(table.round.phase).toBe('idle');
+    expect(sim.ctx.pm.get(last.id)!.bet).toBe(0);
+    expect(last.bankroll).toBe(bankroll);
+  });
 });
 
 describe('drinks at the table', () => {

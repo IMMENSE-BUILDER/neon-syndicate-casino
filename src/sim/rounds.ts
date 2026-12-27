@@ -189,14 +189,13 @@ export class Rounds {
     const live = this.players(b).filter((p) => ctx.pm.get(p.id)!.bet > 0);
     const results: { p: Patron; bet: number; net: number; jackpot: boolean }[] = [];
     if (game === 'poker') {
-      if (live.length >= 2) {
-        const stake = ctx.pm.get(live[0].id)!.bet;
-        const weights = live.map((p) => {
-          const m = ctx.pm.get(p.id)!;
-          return p.tier === 'cheater' && m.hot > 0 ? 2.4 : 0.8 + 0.4 * trait(p.look, 9);
-        });
-        pokerPot(stake, weights, b.houseEdge, ctx.rng).forEach((net, i) => results.push({ p: live[i], bet: stake, net, jackpot: false }));
-      }
+      if (live.length < 2) { this.abort(b); return; }
+      const stake = ctx.pm.get(live[0].id)!.bet;
+      const weights = live.map((p) => {
+        const m = ctx.pm.get(p.id)!;
+        return p.tier === 'cheater' && m.hot > 0 ? 2.4 : 0.8 + 0.4 * trait(p.look, 9);
+      });
+      pokerPot(stake, weights, b.houseEdge, ctx.rng).forEach((net, i) => results.push({ p: live[i], bet: stake, net, jackpot: false }));
     } else {
       const coup = game === 'baccarat' ? dealCoup(ctx.rng) : null;
       for (const p of live) {
