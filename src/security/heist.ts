@@ -233,7 +233,7 @@ export class Heist {
     if (h.stage === 'looting' && h.t > 60) this.stage(game, 'escape');
     if (h.stage === 'escape' && h.t > 150) {
       // Boxed in with no way out: they surrender whatever they carry.
-      for (const i of free) { if (i.loot) opsOf(s).bags.push({ id: s.nextId++, at: placeOf(i), amount: i.loot }); i.loot = 0; i.hp = 0; i.pose = 'downed'; i.path = []; }
+      for (const i of free) { if (i.loot) opsOf(s).bags.push({ id: s.nextId++, at: placeOf(i), amount: i.loot }); i.loot = 0; i.hp = 0; i.pose = 'downed'; stop(i); }
       return;
     }
     free.forEach((i, n) => {
@@ -319,7 +319,7 @@ export class Heist {
     }
     this.cutNow = known.gate;
     if (dist(i, known.spot) > 1.7) { i.pose = 'run'; if (go(game, i, known.spot, v, dt, 'intruder') !== 'blocked') return 'moving'; }
-    i.path = [];
+    stop(i);
     const c = CHECKPOINTS.find((k) => k.id === known.gate)!;
     const mid = c.cells[Math.floor(c.cells.length / 2)];
     face(i, cellToWorld('B1', mid.cx, mid.cz), dt);

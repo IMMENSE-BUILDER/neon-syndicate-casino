@@ -287,7 +287,7 @@ export class Guards {
       g.pose = 'idle';
       g.task = who.type === 'patron' ? `Questioning ${who.name}` : 'Making an arrest';
       face(g, who, dt);
-      if (who.type === 'intruder') { who.pose = 'escorted'; who.path = []; face(who, g, dt); }
+      if (who.type === 'intruder') { who.pose = 'escorted'; stop(who); face(who, g, dt); }
       if (dist(g, who) > GUARD.reach * 2) { e.phase = 'approach'; e.t = 0; return; }
       if (e.t < GUARD.confront) return;
       e.phase = 'walk';

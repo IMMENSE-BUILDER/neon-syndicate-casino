@@ -2,7 +2,7 @@ import { cellToWorld, worldToCell } from '../core/floors';
 import type { Game } from '../core/game';
 import type { Intruder, Place, Staff } from '../core/types';
 import { inCover, lineOfFire } from './coverage';
-import { dist, face, go, placeOf } from './movement';
+import { dist, face, go, placeOf, stop } from './movement';
 import { opsOf, type Fighter } from './ops';
 import { COMBAT } from './tuning';
 
@@ -51,7 +51,7 @@ export function hurt(game: Game, a: Combatant, amount: number, flinch = true): v
   const f = fighter(game, a.id);
   if (a.hp > 0) { if (flinch) f.flinch = 0.28; return; }
   a.pose = 'downed';
-  a.path = [];
+  stop(a);
   f.spot = null;
   if (a.type === 'intruder' && a.loot > 0) {
     opsOf(game.state).bags.push({ id: game.state.nextId++, at: placeOf(a), amount: a.loot });
@@ -91,7 +91,7 @@ export function engage(game: Game, a: Combatant, foes: Combatant[], dt: number, 
   if (!foe) { f.spot = null; return false; }
   if (!f.spot || f.reposition <= 0) { f.spot = findSpot(game, a, foe); f.reposition = game.rng.range(4, 7); }
   if (dist(a, f.spot) > 0.25 && go(game, a, f.spot, runSpeed, dt, a.type === 'intruder' ? 'intruder' : 'staff') === 'moving') { a.pose = 'run'; return true; }
-  a.path = [];
+  stop(a);
   face(a, foe, dt, 12);
   a.pose = f.flash > 0 ? 'fire' : 'aim';
   if (f.cooldown <= 0) {
