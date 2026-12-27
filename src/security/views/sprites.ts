@@ -43,16 +43,37 @@ function drawLabel(text: string, style: LabelStyle): THREE.CanvasTexture {
   return texture(c);
 }
 
+/** Screen rectangle of a tag: centre and half size, in metres. */
+export interface Tag { x: number; y: number; w: number; h: number }
+
+/** Slide a tag up or down the screen until it clears those already placed, then add it to them. */
+export function stack(taken: Tag[], tag: Tag, dir: 1 | -1): Tag {
+  for (let hit: Tag | undefined; (hit = taken.find((t) => Math.abs(t.x - tag.x) < t.w + tag.w && Math.abs(t.y - tag.y) < t.h + tag.h - 1e-6));) tag.y = hit.y + dir * (hit.h + tag.h);
+  taken.push(tag);
+  return tag;
+}
+
 /** Pool of screen-facing text tags. Call `begin`, `put` for each tag, then `end`. */
 export class Labels {
   private cache = new Map<string, { map: THREE.CanvasTexture; used: number }>();
   private pool: THREE.Sprite[] = [];
   private n = 0;
   private frame = 0;
+  private taken: Tag[] = [];
+  private right = new THREE.Vector3();
+  private up = new THREE.Vector3();
+  private at = new THREE.Vector3();
 
-  constructor(private parent: THREE.Object3D) {}
+  constructor(private parent: THREE.Object3D, private camera: THREE.Camera) {}
 
-  begin(): void { this.n = 0; this.frame++; }
+  begin(): void {
+    this.n = 0;
+    this.frame++;
+    this.taken.length = 0;
+    this.camera.updateMatrixWorld();
+    this.right.setFromMatrixColumn(this.camera.matrixWorld, 0);
+    this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
+  }
 
   put(text: string, style: LabelStyle, x: number, y: number, z: number, height: number): void {
     const key = `${style}|${text}`;
@@ -69,9 +90,13 @@ export class Labels {
     this.n++;
     s.material.map = e.map;
     s.visible = true;
-    s.position.set(x, y, z);
     const img = e.map.image as HTMLCanvasElement;
-    s.scale.set((height * img.width) / img.height, height, 1);
+    const width = (height * img.width) / img.height;
+    this.at.set(x, y, z);
+    const from = this.at.dot(this.up);
+    const tag = stack(this.taken, { x: this.at.dot(this.right), y: from, w: width / 2 + 0.04, h: height / 2 + 0.03 }, style === 'target' ? -1 : 1);
+    s.position.copy(this.at).addScaledVector(this.up, tag.y - from);
+    s.scale.set(width, height, 1);
   }
 
   end(): void {

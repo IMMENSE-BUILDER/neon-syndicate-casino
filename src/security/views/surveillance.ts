@@ -92,7 +92,7 @@ export class SurveillanceView implements View {
   private root = new THREE.Group();
   private cones = new Map<number, Cone>();
   private marks: Mark[] = [];
-  private labels = new Labels(this.root);
+  private labels: Labels;
   private heat: THREE.InstancedMesh;
   private rally = new THREE.Mesh(flat, ringMaterial(new THREE.Color(1.6, 1.05, 0.3)));
   private t = 0;
@@ -101,6 +101,7 @@ export class SurveillanceView implements View {
 
   constructor(private ctx: ViewContext) {
     this.root.name = 'security-surveillance';
+    this.labels = new Labels(this.root, ctx.stage.camera);
     ctx.stage.scene.add(this.root);
     this.heat = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

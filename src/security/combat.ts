@@ -1,10 +1,16 @@
-import { cellToWorld, worldToCell } from '../core/floors';
+import { cellToWorld, CHECKPOINTS, worldToCell } from '../core/floors';
+import { buildingCentre } from '../core/grid';
 import type { Game } from '../core/game';
 import type { Intruder, Place, Staff } from '../core/types';
 import { inCover, lineOfFire } from './coverage';
 import { dist, face, go, placeOf, stop } from './movement';
 import { opsOf, type Fighter } from './ops';
 import { COMBAT, RALLY, SMOKE } from './tuning';
+
+const GATE = Object.fromEntries(CHECKPOINTS.map((c) => {
+  const k = c.cells.map((q) => cellToWorld('B1', q.cx, q.cz));
+  return [c.id, { floor: 'B1' as const, x: k.reduce((a, q) => a + q.x, 0) / k.length, z: k.reduce((a, q) => a + q.z, 0) / k.length }];
+})) as Record<'north' | 'east' | 'west', Place>;
 
 export type Combatant = Staff | Intruder;
 
@@ -60,9 +66,27 @@ export function hurt(game: Game, a: Combatant, amount: number, flinch = true): v
   }
 }
 
-const braced = (game: Game, a: Combatant): boolean => {
+/** How well the player's rally point suits this raid. */
+export function stance(game: Game): { aim: number; harm: number } {
+  const s = game.state;
+  const r = s.security.rally;
+  const h = opsOf(s).heist;
+  if (!r || !h) return RALLY.plain;
+  if (h.target === 'cage') {
+    const cage = game.building(h.cageId);
+    return cage && dist(r, buildingCentre(cage)) <= RALLY.reach ? RALLY.ready : RALLY.plain;
+  }
+  if (r.floor !== 'B1') return RALLY.plain;
+  const doors = [h.entry, ...(h.flank ? [h.flank] : [])].map((e) => GATE[e.x < 0 ? 'west' : 'east']);
+  const far = Math.max(...doors.map((d) => dist(r, d)));
+  if (far <= (doors.length > 1 ? RALLY.between : RALLY.reach)) return RALLY.ready;
+  // Behind the inner door there is only one way they can come.
+  return r.z < GATE.north.z ? RALLY.plain : RALLY.caught;
+}
+
+const braced = (game: Game, a: Combatant): { aim: number; harm: number } => {
   const r = game.state.security.rally;
-  return a.type === 'staff' && !!r && dist(a, r) <= RALLY.radius;
+  return a.type === 'staff' && r && dist(a, r) <= RALLY.radius ? stance(game) : RALLY.plain;
 };
 
 /** Smoke between a guard and the crew spoils the shot. The crew comes with goggles. */
@@ -76,7 +100,7 @@ const smoked = (game: Game, a: Place, b: Place): boolean => opsOf(game.state).sm
 
 function shoot(game: Game, a: Combatant, foe: Combatant, factor: number): void {
   const d = dist(a, foe);
-  const skill = a.type === 'staff' ? (COMBAT.guardAim + a.skill * 0.3) * (braced(game, a) ? RALLY.aim : 1) * (smoked(game, a, foe) ? SMOKE.aim : 1)
+  const skill = a.type === 'staff' ? (COMBAT.guardAim + a.skill * 0.3) * braced(game, a).aim * (smoked(game, a, foe) ? SMOKE.aim : 1)
     : ((a.job === 'boss' ? COMBAT.bossAim : COMBAT.crewAim) + game.state.security.heist.threat * 0.12) * (opsOf(game.state).heist?.bossDown ? 1 : COMBAT.bossAura);
   const chance = skill * factor * (1 - Math.max(0, d - 4) * 0.055) * (inCover(game, foe, a) ? COMBAT.coverFactor : 1);
   const hit = game.rng.chance(chance);
@@ -85,7 +109,7 @@ function shoot(game: Game, a: Combatant, foe: Combatant, factor: number): void {
   const to = { floor: foe.floor, x: a.x + (foe.x - a.x) * over + game.rng.range(-spread, spread), z: a.z + (foe.z - a.z) * over + game.rng.range(-spread, spread) };
   game.bus.emit('shot', { from: placeOf(a), to, hit });
   fighter(game, a.id).flash = 0.14;
-  if (hit) hurt(game, foe, game.rng.range(...COMBAT.damage) * (braced(game, foe) ? RALLY.harm : 1));
+  if (hit) hurt(game, foe, game.rng.range(...COMBAT.damage) * braced(game, foe).harm);
 }
 
 /** Tick shared timers. Returns true while the fighter is flinching. */

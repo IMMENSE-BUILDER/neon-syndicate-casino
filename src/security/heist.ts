@@ -235,7 +235,7 @@ export class Heist {
     this.stage(game, 'breach');
     const where = plan.target === 'cage' ? 'at the front entrance, heading for the cage' : plan.entry.x < 0 ? 'cutting through the B1 storm drain' : 'at the B1 service door';
     const more = plan.flank && plan.entry.x > 0 ? (plan.intel ? ' A second team is in the storm drain.' : ' Noises in the storm drain too.') : '';
-    this.tell(game, 'Armed crew incoming', `${plan.waves.length} intruders ${where}.${more} ${Math.round(plan.prep)} seconds. Sound the lockdown and rally your guards.`, 'danger', plan.entry);
+    this.tell(game, 'Armed crew incoming', `${plan.waves.length} intruders ${where}.${more} ${Math.round(plan.prep)} seconds. Sound the lockdown and rally your guards ${plan.target === 'cage' ? 'at the cage' : plan.flank ? 'between the east and west checkpoints' : plan.entry.x < 0 ? 'at the west checkpoint' : 'at the east checkpoint'}.`, 'danger', plan.entry);
   }
 
   // ---------------------------------------------------------------- raid

@@ -5,6 +5,7 @@ import type { Building, GameEvents, Patron, PatronTier, VaultUpgrade } from '../
 import { engage } from '../src/security/combat';
 import { go } from '../src/security/movement';
 import { BARRICADES } from '../src/security/tuning';
+import { stack, type Tag } from '../src/security/views/sprites';
 import { deal, guards, rig, seat, setGuards, sweep, type Rig } from './fixtures/security';
 
 const watched = (r: Rig): Building => r.game.state.buildings.find((b) => b.kind === 'blackjack' && b.floor === '1F' && b.cx === 31)!;
@@ -236,3 +237,12 @@ it('rally points move the guards', () => {
   r.sec.rally(null);
   expectClean(r);
 }, 20_000);
+
+it('stacks CCTV tags so none overlap', () => {
+  const rng = new Rng(4);
+  const placed: Tag[] = [];
+  for (let k = 0; k < 40; k++) stack(placed, { x: rng.range(-3, 3), y: rng.range(-1, 1), w: rng.range(0.5, 2), h: 0.3 }, k % 2 ? 1 : -1);
+  for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) {
+    expect(Math.abs(a.x - b.x) < a.w + b.w - 1e-6 && Math.abs(a.y - b.y) < a.h + b.h - 1e-6).toBe(false);
+  }
+});
