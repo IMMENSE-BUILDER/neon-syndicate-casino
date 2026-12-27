@@ -22,11 +22,10 @@ const openAlert = (u: Hud): boolean => u.game.state.security.alerts.some((a) => 
 
 const LESSONS: Lesson[] = [
   {
-    id: 'raid', when: raid, over: (u) => !raid(u) && !u.game.state.security.lockdown, steps: [
+    id: 'raid', when: raid, over: (u) => !raid(u), steps: [
       { title: 'Raid! Sound the lockdown', text: 'It seals the B1 checkpoints and calls every guard. It costs money while it runs.', target: '[data-id="lock"]', done: (u) => u.game.state.security.lockdown },
       { title: 'Rally your guards', text: 'Click the red banner to find the crew. Press Rally, then click the floor between them and the cash.', target: '[data-id="rally"]', done: (u) => u.game.state.security.rally !== null },
-      { title: 'Hold the line', text: 'Move the rally point if the crew moves. Guards who fall recover later.', done: (u) => !raid(u) },
-      { title: 'Stand down', text: 'The raid is over. Lift the lockdown so guests relax and guards go back to their rounds.', target: '[data-id="lock"]', done: (u) => !u.game.state.security.lockdown },
+      { title: 'Hold the line', text: 'Move the rally point if the crew moves. Guards who fall recover later, and the lockdown lifts when the raid ends.' },
     ],
   },
   {
