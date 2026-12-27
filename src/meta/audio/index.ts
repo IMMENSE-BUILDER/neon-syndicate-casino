@@ -126,7 +126,7 @@ export class CasinoAudio {
     const paused = state.speed === 0;
     const dark = !state.security.power[floor];
     const crowd = floor === 'B1' ? 0 : Math.min(1, Math.sqrt(guests / 70)) * (0.22 + near * 0.3) * (floor === '2F' ? 0.6 : 1);
-    beds.set(paused ? crowd * 0.35 : crowd, (floor === 'B1' ? 0.7 : 0.05) * (dark ? 0.2 : 1), !paused && (state.security.lockdown || crisis) ? (floor === 'B1' ? 0.1 : 0.05) : 0);
+    beds.set(paused ? crowd * 0.35 : crowd, (floor === 'B1' ? 0.28 : 0.03) * (dark ? 0.2 : 1), !paused && (state.security.lockdown || crisis) ? (floor === 'B1' ? 0.055 : 0.03) : 0);
     const room = floor === 'B1' ? 0.16 : floor === '2F' ? 0.75 : 0.55;
     const phase = this.game.phase() === 'highroller' ? 1.15 : this.game.phase() === 'peak' ? 0.85 : 1;
     mix.blend('music', room * phase * (crisis ? 0.25 : 1) * (dark ? 0.15 : 1));
@@ -142,7 +142,7 @@ export class CasinoAudio {
     const busy = state.buildings.filter((b) => b.kind === 'slots' && b.floor === ui.floor && b.status === 'ok' && b.seats.some((x) => x !== null));
     if (!busy.length || !state.security.power[ui.floor]) return;
     const b = busy[Math.floor(Math.random() * busy.length)];
-    this.at('sparkle', 0.5, buildingCentre(b), (s, o) => s.slotChime({ ...o, gain: (o.gain ?? 1) * 0.4 }));
+    this.at('sparkle', 0.5, buildingCentre(b), (s, o) => s.slotChime({ ...o, gain: (o.gain ?? 1) * 0.6 }));
   }
 
   private carts(dt: number): void {

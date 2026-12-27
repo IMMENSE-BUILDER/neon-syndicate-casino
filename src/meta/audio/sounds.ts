@@ -131,7 +131,7 @@ export class Sounds {
   }
 
   denied(): boolean { return this.make(0.3, {}, (v) => { this.tone(v, 180, 0, 0.09, 0.16, 'square'); this.tone(v, 140, 0.11, 0.14, 0.16, 'square'); }); }
-  tick(): boolean { return this.make(0.06, { gain: 0.6 }, (v) => { this.tone(v, 1500, 0, 0.03, 0.09, 'triangle'); this.hiss(v, 0, 0.012, 0.09, 4000, 1); }); }
+  tick(): boolean { return this.make(0.06, { gain: 0.6 }, (v) => { this.tone(v, 1500, 0, 0.03, 0.2, 'triangle'); this.hiss(v, 0, 0.012, 0.09, 4000, 1); }); }
 
   notice(kind: 'good' | 'warn' | 'danger'): boolean {
     const notes = { good: [659.3, 987.8], warn: [587.3, 466.2], danger: [440, 440, 440] }[kind];
@@ -153,16 +153,16 @@ export class Sounds {
 
   gunshot(o: VoiceOptions): boolean {
     return this.make(0.7, { wet: 0.55, urgent: true, ...o }, (v) => {
-      this.hiss(v, 0, 0.05, 1.1, 2400, 0.4, 'lowpass');
-      this.hiss(v, 0, 0.3, 0.55, 1500, 0.5, 'lowpass', 180);
+      this.hiss(v, 0, 0.06, 2.2, 3200, 0.4, 'lowpass');
+      this.hiss(v, 0, 0.35, 1.1, 1500, 0.5, 'lowpass', 180);
       this.tone(v, 170, 0, 0.12, 0.7, 'sine', 45);
     });
   }
 
   explosion(o: VoiceOptions): boolean {
     return this.make(2.2, { wet: 0.8, urgent: true, ...o }, (v) => {
-      this.hiss(v, 0, 1.6, 1.3, 1600, 0.4, 'lowpass', 60);
-      this.tone(v, 95, 0, 0.9, 1.1, 'sine', 28);
+      this.hiss(v, 0, 1.6, 0.9, 1600, 0.4, 'lowpass', 60);
+      this.tone(v, 95, 0, 0.9, 0.7, 'sine', 28);
     });
   }
 

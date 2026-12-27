@@ -1,5 +1,7 @@
 export type BusName = 'music' | 'ambience' | 'effects' | 'alarm';
 export interface AudioSettings { master: number; music: number; ambience: number; effects: number; muted: boolean }
+/** Brings each layer to a common loudness at default settings. */
+const TRIM: Record<BusName, number> = { music: 2.6, ambience: 1.2, effects: 4.5, alarm: 1 };
 export const DEFAULT_AUDIO: AudioSettings = { master: 0.8, music: 0.55, ambience: 0.6, effects: 0.8, muted: false };
 
 const MAX_VOICES = 30;
@@ -48,10 +50,10 @@ export class Mixer {
     const t = this.ctx.currentTime;
     const set = (p: AudioParam, v: number): void => { p.setTargetAtTime(v, t, Math.max(0.001, ramp)); };
     set(this.master.gain, s.muted ? 0 : s.master ** 1.5);
-    set(this.buses.music.gain, s.music ** 1.5);
-    set(this.buses.ambience.gain, s.ambience ** 1.5);
-    set(this.buses.effects.gain, s.effects ** 1.5);
-    set(this.buses.alarm.gain, s.effects ** 1.5);
+    set(this.buses.music.gain, TRIM.music * s.music ** 1.5);
+    set(this.buses.ambience.gain, TRIM.ambience * s.ambience ** 1.5);
+    set(this.buses.effects.gain, TRIM.effects * s.effects ** 1.5);
+    set(this.buses.alarm.gain, TRIM.alarm * s.effects ** 1.5);
   }
 
   blend(bus: BusName, value: number, seconds = 0.4): void { this.scene[bus].gain.setTargetAtTime(value, this.ctx.currentTime, seconds); }
