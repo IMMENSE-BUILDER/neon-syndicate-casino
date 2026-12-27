@@ -361,6 +361,8 @@
   .stats { gap: 22px; padding-left: 10px; }
 }
 @media (min-width: 1500px) { #hud .dock-btn { min-width: 104px; } #hud .dock-row { gap: 10px; } }
+/* A short window cannot fit the map, a tip and the staff list, so the map gives way. */
+@media (max-height: 800px) { #hud .left:has(.guide:not([hidden])):has(.staff:not([hidden])) .minimap { display: none; } }
 @media (max-height: 740px) { .insp-body { gap: 5px; padding-block: 7px; } }
 @media (max-width: 1360px) {
   .stats { gap: 11px; }

@@ -31,7 +31,7 @@ const LESSONS: Lesson[] = [
   },
   {
     id: 'alert', when: openAlert, over: (u) => !openAlert(u), steps: [
-      { title: 'Cheat or just lucky?', text: 'The alert card says how sure we are. Eject at 85% or more. Below that keep watching, or dismiss it: ejecting an honest guest costs a settlement and upsets the room.' },
+      { title: 'Cheat or just lucky?', text: 'The alert card says how sure we are. Eject at 90% or more. Below that keep watching, or dismiss it: ejecting an honest guest costs a settlement and upsets the room.' },
     ],
   },
 ];
