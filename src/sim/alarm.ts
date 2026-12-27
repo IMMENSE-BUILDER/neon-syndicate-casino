@@ -146,13 +146,16 @@ export class Alarm {
       const at = cellToWorld(a.floor, cx, cz);
       const loot = cages.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < 9) ? 12 : 0;
       // Far enough is far enough: past 15 m, cover and elbow room matter more.
-      const score = Math.min(15, this.clearance(at)) - 0.35 * Math.hypot(at.x - a.x, at.z - a.z) - loot + (this.covered(at) ? 6 : 0) - 2.5 * this.crowd(a.id, at);
+      const score = Math.min(15, this.clearance(at)) - 0.35 * Math.hypot(at.x - a.x, at.z - a.z) - loot + (this.covered(at) ? 6 : 0) - 2.5 * this.crowd(a.id, at) - (this.threat(at) ? 30 : 0);
       options.push({ at, score });
     }
     options.sort((x, y) => y.score - x.score);
-    for (const { at } of options.slice(0, 3)) {
+    // Next to the shooting, any spot in the outer half of the danger area beats staying put.
+    const share = this.threat(a, 0.5) ? 0.5 : 1;
+    for (const { at } of options.slice(0, 4)) {
       if (at.floor === a.floor && this.clearance(at) < this.clearance(a) + 2) continue;
       const spot = ctx.stand(a.id, at.floor, at.x, at.z, user);
+      if (this.threat(spot) && this.threat(spot, share)) continue;
       if (ctx.walk(a, spot, user) && !this.risky(a)) { this.hideouts.set(a.id, spot); return spot; }
     }
     a.path = [];

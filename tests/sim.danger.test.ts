@@ -94,6 +94,26 @@ describe('danger', () => {
     checkReferences(old.g);
   });
 
+  it('only runs to places the danger does not reach', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const { alarm } = sim.ctx;
+    for (const at of [cellToWorld('1F', 23, 33), cellToWorld('1F', 32, 26), cellToWorld('2F', 14, 12)]) {
+      fire(g, at);
+      let found = 0;
+      for (const p of g.state.patrons) {
+        if (p.floor !== at.floor || !alarm.threat(p)) continue;
+        const deep = alarm.threat(p, 0.5) !== null;
+        const spot = alarm.escape({ ...p, path: [] }, 'public');
+        if (!spot) continue;
+        found++;
+        expect(alarm.threat(spot, deep ? 0.5 : 1)).toBeNull();
+      }
+      expect(found).toBeGreaterThan(0);
+      run(g, 60);
+    }
+  });
+
   it('empties the vault level when a crew breaks in, without losing the cart', () => {
     const f = full(21, undefended);
     const { g, sim, sec } = f;
