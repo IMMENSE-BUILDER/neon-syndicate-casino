@@ -34,4 +34,4 @@ Reached with `game.system<T>(name)`:
 
 ## Debugging
 
-`window.__nsc` exposes `{ game, stage, rig, views, skip(seconds) }`. `?new` ignores the save and `?seed=7` fixes the seed.
+`window.__nsc` exposes `{ game, stage, rig, views, skip(seconds) }`. `?new` starts a new casino, asking first if it would replace a save, and `?seed=7` fixes the seed.

@@ -1,5 +1,5 @@
 import type { Rng } from '../core/rng';
-import type { GameKind, Patron, PatronTier } from '../core/types';
+import type { GameKind, GameState, Patron, PatronTier } from '../core/types';
 import type { LeaveReason, SimContext } from './context';
 
 /** What the house remembers about somebody who may come back. */
@@ -39,6 +39,16 @@ export function signOut(ctx: SimContext, p: Patron, reason: LeaveReason): void {
   const book = (ctx.state.guestBook ??= []);
   book.push({ name: p.name, look: p.look, tier: p.tier, visits: p.visits ?? 1, favourite: top?.[0] ?? null, mood: p.mood, back: ctx.now + ctx.rng.range(...AWAY) });
   if (book.length > BOOK) book.shift();
+}
+
+/** The guest book as saved: guests on the floor are not saved, so regulars among them go back in as if this visit had not begun. */
+export function savedGuestBook(s: GameState): GuestRecord[] | undefined {
+  const here: GuestRecord[] = [];
+  for (const p of s.patrons) {
+    if (!p.visits || (p.tier !== 'regular' && p.tier !== 'whale') || p.state === 'escorted' || (p.state === 'leaving' && p.mood < 0.35)) continue;
+    here.push({ name: p.name, look: p.look, tier: p.tier, visits: p.visits - 1, favourite: p.favourite ?? null, mood: p.mood, back: s.time });
+  }
+  return here.length ? [...(s.guestBook ?? []), ...here].slice(-BOOK) : s.guestBook;
 }
 
 /** Pick somebody from the guest book who is ready for another night out. */

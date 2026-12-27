@@ -717,14 +717,15 @@ export class Patrons {
     const prof = TIERS[p.tier];
     const quality = 1 + 0.25 * ((bar?.level ?? 1) - 1);
     const price = Math.round(prof.drinkPrice * quality);
-    if (!comped && p.bankroll < price) { p.thought = 'I cannot even afford the drink.'; return; }
+    const free = p.bankroll - ctx.pm.get(p.id)!.bet;
+    if (!comped && free < price) { p.thought = 'I cannot even afford the drink.'; return; }
     if (comped) {
       ctx.game.charge('comps', prof.drinkCost * quality);
       p.mood = clamp01(p.mood + 0.1 * quality);
       ctx.pm.get(p.id)!.leaveAt += 14;
       p.thought = 'On the house! I could stay all night.';
-      const tip = p.tier === 'whale' ? Math.round(Math.min(p.bankroll * 0.004, 2_500) * p.mood / 10) * 10 : p.tier === 'regular' ? Math.min(15, p.bankroll) : 0;
-      if (tip > 0) {
+      const tip = p.tier === 'whale' ? Math.round(Math.min(p.bankroll * 0.004, 2_500) * p.mood / 10) * 10 : p.tier === 'regular' ? Math.min(15, free) : 0;
+      if (tip > 0 && tip <= free) {
         p.bankroll -= tip;
         ctx.game.earn('tips', tip);
         if (p.tier === 'whale') p.thought = `They know how to treat a guest. ${money(tip)} for the staff.`;
