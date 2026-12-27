@@ -33,9 +33,9 @@ export class WorldView implements View {
     const { game, stage, rig } = ctx;
     this.mats = new Materials(stage.renderer);
     this.lighting = new Lighting(game, stage, rig, this.mats);
-    this.shells = { '1F': new MainShell(this.mats), '2F': new MezzShell(this.mats), B1: new VaultShell(this.mats) };
-    this.fields = {} as Record<FloorId, LightField>;
     const parts = new SharedParts(this.mats);
+    this.shells = { '1F': new MainShell(this.mats), '2F': new MezzShell(this.mats, parts), B1: new VaultShell(this.mats) };
+    this.fields = {} as Record<FloorId, LightField>;
     this.furniture = {} as Record<FloorId, Furniture>;
     for (const f of FLOORS) {
       this.furniture[f] = new Furniture(f, this.mats, parts, game.state);
@@ -78,7 +78,7 @@ export class WorldView implements View {
     if (floor === '2F') this.syncBackdrop();
     this.lighting.update(dt, floor);
     if (!this.lit.has(floor)) {
-      const splats: Splat[] = [...shell.splats(game.state), ...set.splats()];
+      const splats: Splat[] = [...shell.splats(), ...set.splats()];
       this.fields[floor].render(stage.renderer, splats);
       this.lit.add(floor);
     }

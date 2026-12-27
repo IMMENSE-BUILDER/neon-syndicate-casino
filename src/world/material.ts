@@ -188,10 +188,20 @@ outgoingLight *= DEPTH_FADE;
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
 precision highp sampler2DArray;
-uniform sampler2DArray uAlb; uniform sampler2DArray uNrm; uniform sampler2D uSdf; uniform vec2 uSize; uniform sampler2D uRefl; uniform mat4 uReflMatrix;
+uniform sampler2DArray uAlb; uniform sampler2DArray uNrm; uniform sampler2D uSdf; uniform vec2 uSize; uniform sampler2D uRefl; uniform mat4 uReflMatrix; uniform vec2 uWings;
 ${FIELD_GLSL}
 ${PERTURB}
-float gRefl = 0.0; float gBlur = 0.0;`)
+float cell(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cloud(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    vec2 c = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    s += a * mix(mix(cell(c), cell(c + vec2(1.0, 0.0)), f.x), mix(cell(c + vec2(0.0, 1.0)), cell(c + 1.0), f.x), f.y);
+    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= 0.5;
+  }
+  return s;
+}
+float gShut = 0.0; float gRefl = 0.0; float gBlur = 0.0;`)
         .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 P = vW.xz;
 vec4 zone = texture2D(uSdf, P / uSize + 0.5);
@@ -210,6 +220,7 @@ if (gRefl > 0.001 && vW.y > -0.9) {
   vec3 mir = textureLod(uRefl, ruv, gBlur).rgb * 0.6 + textureLod(uRefl, ruv, gBlur + 1.8).rgb * 0.4;
   outgoingLight += min(mir, vec3(5.0)) * gRefl;
 }
+outgoingLight *= 1.0 - gShut * 0.55;
 outgoingLight *= DEPTH_FADE;
 #include <opaque_fragment>`);
     };
@@ -255,21 +266,31 @@ rough = mix(rough, 0.28, inlay);
 float metal = inlay;
 vec3 bump = normalize(mix(vec3(0.0, 0.0, 1.0), cN, soft));
 gRefl = (1.0 - soft) * mix(0.5, 0.42, band) * (1.0 - joint * 0.6);
-gBlur = 0.8;`;
+gBlur = 0.8;
+// Unbought wings are bare slab in the dark.
+float shut = max(uWings.x * step(P.x, 8.0 - uSize.x * 0.5), uWings.y * step(uSize.x * 0.5 - 8.0, P.x));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.007, 0.0065, 0.008), shut);
+rough = mix(rough, 0.95, shut); metal *= 1.0 - shut; gShut = shut; gRefl *= 1.0 - shut;`;
 }
 
 const FLOOR_VAULT = /* glsl */ `
-vec4 cA = ${SAMPLE(Layer.concrete, 'P * 0.25')};
-vec3 cN = ${SAMPLE_N(Layer.concrete, 'P * 0.25')};
+// Two scales at different angles hide the texture's repeat.
+vec2 Q = mat2(0.83, 0.56, -0.56, 0.83) * P;
+vec4 cA = mix(${SAMPLE(Layer.concrete, 'P * 0.25')}, ${SAMPLE(Layer.concrete, 'Q * 0.137 + 0.37')}, 0.5);
+vec3 cN = normalize(${SAMPLE_N(Layer.concrete, 'P * 0.25')} + vec3(0.0, 0.0, 0.4));
 vec4 tA = ${SAMPLE(Layer.tiles, 'P * 0.42')};
 vec3 tN = ${SAMPLE_N(Layer.tiles, 'P * 0.42')};
 float aa = px * 0.75;
 float office = smoothstep(-aa, aa, d - 1.0);
 float vault = smoothstep(-aa, aa, -1.0 - d);
-float wet = smoothstep(0.42, 0.6, texture(uAlb, vec3(P * 0.07 + 0.3, ${Layer.concrete - 1}.0)).g * 1.9) ;
+float wear = cloud(P * 0.16);
+float wet = smoothstep(0.52, 0.7, wear) * 0.55;
 wet *= (1.0 - office) * (1.0 - vault * 0.75);
-diffuseColor.rgb = cA.rgb * mix(0.62, 0.36, wet);
+diffuseColor.rgb = cA.rgb * mix(0.6, 0.42, wet) * (0.88 + 0.24 * cloud(P * 0.5 + 31.0));
 diffuseColor.rgb = mix(diffuseColor.rgb, cA.rgb * vec3(0.92, 0.97, 1.0), vault);
+vec2 bay = abs(fract(P / 3.6) - 0.5) * 3.6;
+float seam = (1.0 - smoothstep(0.018, 0.018 + aa * 1.5, 1.8 - max(bay.x, bay.y))) * (1.0 - office);
+diffuseColor.rgb *= 1.0 - seam * 0.42;
 diffuseColor.rgb = mix(diffuseColor.rgb, tA.rgb * vec3(0.32, 0.38, 0.46), office);
 // Wheel-worn lane lines and drain channels, drawn from the blue mask.
 float paint = zone.b; float drain = zone.a;
