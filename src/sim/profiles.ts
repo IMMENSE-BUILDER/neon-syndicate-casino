@@ -26,12 +26,12 @@ export interface TierProfile {
 
 export const TIERS: Record<PatronTier, TierProfile> = {
   tourist: {
-    bankroll: [1_200, 6_500], stake: [0.02, 0.045], stay: [160, 300], patience: [14, 28], rounds: [10, 26],
+    bankroll: [1_200, 6_500], stake: [0.02, 0.045], stay: [175, 330], patience: [14, 28], rounds: [10, 26],
     taste: { slots: 1.7, blackjack: 0.6, roulette: 0.9, poker: -2, baccarat: -4 },
     oddsSense: 0.35, auraSense: 0.4, drinkPrice: 28, drinkCost: 9, styles: ['flat', 'flat', 'chaser'],
   },
   regular: {
-    bankroll: [10_000, 80_000], stake: [0.02, 0.045], stay: [240, 460], patience: [28, 50], rounds: [9, 22],
+    bankroll: [10_000, 80_000], stake: [0.02, 0.045], stay: [265, 505], patience: [28, 50], rounds: [9, 22],
     taste: { slots: 0.6, blackjack: 1.3, roulette: 1.2, poker: 1.5, baccarat: 0 },
     oddsSense: 0.7, auraSense: 0.5, drinkPrice: 45, drinkCost: 14, styles: ['flat', 'chaser', 'presser'],
   },

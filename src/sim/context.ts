@@ -6,9 +6,11 @@ import type { NavUser } from '../core/nav';
 import { Rng } from '../core/rng';
 import { vaultCapacity } from '../core/state';
 import type { AgentBase, Building, FloorId, Patron, Place, Staff } from '../core/types';
+import { Alarm } from './alarm';
+import type { Shock } from './fear';
 
 export type LeaveReason = 'broke' | 'happy' | 'angry' | 'ejected' | 'tired';
-export type Errand = 'lobby' | 'game' | 'bar' | 'rest' | 'cage' | 'exit' | 'wander';
+export type Errand = 'lobby' | 'game' | 'bar' | 'rest' | 'cage' | 'exit' | 'wander' | 'look' | 'flee';
 
 /** Working memory. Rebuilt from GameState after a load, so it is never saved. */
 export interface PatronMemory {
@@ -32,10 +34,22 @@ export interface PatronMemory {
   cheer: number;
   held: boolean;
   exit: Place | null;
+  scare: 'none' | 'startled' | 'bolting' | 'hiding';
+  shock: { kind: Shock; t: number; who: string } | null;
+  refuge: Place | null;
+  /** Building being admired or sized up from a few steps away. */
+  look: number | null;
+  scoped: boolean;
+  /** Friend whose departure this guest is following. */
+  follows: string | null;
+  side: 'player' | 'banker';
+  soothed: boolean;
+  /** Security has them by the arm. */
+  taken: boolean;
 }
 
 export interface StaffMemory {
-  act: 'idle' | 'post' | 'break' | 'goto' | 'work' | 'return';
+  act: 'idle' | 'post' | 'break' | 'goto' | 'work' | 'return' | 'shelter';
   t: number;
   /** Building whose crew spot this person is standing on. */
   at: number | null;
@@ -45,6 +59,8 @@ export interface StaffMemory {
   orders: number[];
   job: string | null;
   retry: number;
+  /** Progress through an evacuation. */
+  flight: 'startled' | 'running' | 'hiding';
 }
 
 export const LEVEL_PRESTIGE = [1, 1.6, 2.4] as const;
@@ -60,6 +76,9 @@ export class SimContext {
   readonly buildings = new Map<number, Building>();
   readonly pm = new Map<number, PatronMemory>();
   readonly sm = new Map<number, StaffMemory>();
+  readonly alarm = new Alarm(this);
+  /** Guests by party id. */
+  readonly parties = new Map<number, Set<number>>();
   readonly queues = new Map<number, number[]>();
   readonly queueSpots = new Map<number, Place[]>();
   readonly aura = new Map<number, { prestige: number; neon: number }>();
@@ -216,13 +235,19 @@ export class SimContext {
 
   /** Open to newcomers: running, or a dealer is on the way. */
   open(b: Building): boolean {
-    return b.status === 'ok' && this.powered(b.floor) && (CATALOG[b.kind].crew.length === 0 || b.crew[0] !== null);
+    return !this.alarm.unsafe.has(b.id) && b.status === 'ok' && this.powered(b.floor) && (CATALOG[b.kind].crew.length === 0 || b.crew[0] !== null);
   }
 
-  freeSeat(b: Building): number {
+  /** Any free seat, or the one closest to a friend already there. */
+  freeSeat(b: Building, near?: number): number {
     if (b.kind !== 'cashier') {
       const free: number[] = [];
       b.seats.forEach((s, i) => { if (s === null) free.push(i); });
+      if (near !== undefined && near >= 0 && free.length) {
+        const at = CATALOG[b.kind].seats[near];
+        const gap = (i: number): number => Math.hypot(CATALOG[b.kind].seats[i].x - at.x, CATALOG[b.kind].seats[i].z - at.z);
+        return free.reduce((a, i) => (gap(i) < gap(a) ? i : a));
+      }
       return free.length ? this.rng.pick(free) : -1;
     }
     return b.seats.findIndex((s, i) => s === null && this.crewAt(b, i) !== null);

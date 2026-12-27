@@ -2,7 +2,8 @@ import { CATALOG, isGame } from '../core/catalog';
 import { buildingCentre } from '../core/grid';
 import type { Building, GameKind, Patron } from '../core/types';
 import { clamp01, money, type SimContext } from './context';
-import { fairEdge, playHand, pokerPot, rigging, roundBet, streakSuspicion } from './odds';
+import { coupNet, dealCoup, fairEdge, playHand, pokerPot, rigging, roundBet, streakSuspicion } from './odds';
+import { firstName } from './guests';
 import { baseStake, styleOf, TIERS, trait } from './profiles';
 
 /** Share of a round spent in each phase. */
@@ -130,13 +131,50 @@ export class Rounds {
       m.bet = this.stake(b, p);
       if (m.bet > 0) { live++; p.pose = 'play'; }
     }
+    if (b.kind === 'baccarat') this.pickSides(players);
     if (live < (b.kind === 'poker' ? 2 : 1)) { this.abort(b); return; }
     Object.assign(b.round, { phase: 'playing', t: 0, duration: (b.round.duration / SPLIT.betting) * SPLIT.playing });
     this.ctx.game.bus.emit('roundStart', { building: b });
   }
 
+  /** Baccarat players like to bet against each other, so most join the lighter side. */
+  private pickSides(players: Patron[]): void {
+    const { rng, pm } = this.ctx;
+    let lean = 0;
+    for (const p of players) {
+      const m = pm.get(p.id)!;
+      if (m.bet <= 0) continue;
+      const against = lean !== 0 && rng.chance(0.8);
+      m.side = (against ? lean < 0 : rng.chance(0.5)) ? 'banker' : 'player';
+      lean += m.side === 'banker' ? m.bet : -m.bet;
+      p.thought = m.side === 'banker' ? `${money(m.bet)} on Banker.` : `${money(m.bet)} on Player.`;
+    }
+  }
+
+  /** An inexperienced dealer sometimes exposes a card and has to void the hand. */
+  private misdeal(b: Building): boolean {
+    const dealer = this.ctx.crewAt(b, 0);
+    if (!dealer || !this.ctx.rng.chance(0.03 * (1 - dealer.skill) ** 2)) return false;
+    this.abort(b);
+    for (const p of this.players(b)) { p.mood = clamp01(p.mood - 0.02); p.thought = `${firstName(dealer.name)} dropped a card. Hand void.`; }
+    return true;
+  }
+
+  /** Winners tip a dealer they enjoyed playing with. */
+  private tip(b: Building, p: Patron, net: number): void {
+    const dealer = this.ctx.crewAt(b, 0);
+    if (!dealer) return;
+    p.mood = clamp01(p.mood + 0.008 * (dealer.skill - 0.5));
+    if (net <= 0 || p.tier === 'cheater' || !this.ctx.rng.chance(0.4 * dealer.skill)) return;
+    const amount = Math.round(net * 0.02 * dealer.skill);
+    if (amount <= 0 || amount > p.bankroll) return;
+    p.bankroll -= amount;
+    this.ctx.game.earn('tips', amount);
+  }
+
   private settle(b: Building): void {
     const { ctx } = this;
+    if (this.misdeal(b)) return;
     const game = b.kind as GameKind;
     const live = this.players(b).filter((p) => ctx.pm.get(p.id)!.bet > 0);
     const results: { p: Patron; bet: number; net: number; jackpot: boolean }[] = [];
@@ -151,11 +189,13 @@ export class Rounds {
         pokerPot(stake, weights, b.houseEdge, ctx.rng).forEach((net, i) => results.push({ p: live[i], bet: stake, net, jackpot: false }));
       }
     } else {
+      const coup = game === 'baccarat' ? dealCoup(ctx.rng) : null;
       for (const p of live) {
         const m = ctx.pm.get(p.id)!;
         const bet = Math.min(m.bet, Math.floor(p.bankroll));
         const edge = p.tier === 'cheater' && m.hot > 0 ? CHEAT_EDGE : b.houseEdge;
-        results.push({ p, bet, ...playHand(game, bet, edge, b.level, ctx.rng) });
+        if (coup && edge >= 0) results.push({ p, bet, net: coupNet(bet, m.side, coup, edge), jackpot: false });
+        else results.push({ p, bet, ...playHand(game, bet, edge, b.level, ctx.rng) });
       }
     }
 
@@ -181,7 +221,7 @@ export class Rounds {
     this.book(b, house);
     b.round.jackpot = jackpots > 0;
     Object.assign(b.round, { phase: 'payout', t: 0, duration: (b.round.duration / SPLIT.playing) * SPLIT.payout });
-    for (const { p, bet, net, jackpot } of results) { this.watch(b, p); this.afterHand(p, b, bet, net, jackpot); }
+    for (const { p, bet, net, jackpot } of results) { this.watch(b, p); this.tip(b, p, net); this.afterHand(p, b, bet, net, jackpot); }
     ctx.game.bus.emit('roundEnd', { building: b, houseNet: house });
     this.wear(b);
   }
