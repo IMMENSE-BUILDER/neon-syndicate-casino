@@ -68,7 +68,8 @@
 .left, .column { position: absolute; top: 72px; bottom: 82px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; min-height: 0; }
 .left { left: 12px; width: 304px; align-items: flex-start; }
 .column { right: 12px; top: 56px; width: 288px; }
-#hud:has(.tray:not([hidden])) :is(.left, .column) { bottom: 184px; }
+#hud:has(.tray:not([hidden])) .left { bottom: 184px; }
+@media (max-width: 1400px) { #hud:has(.tray:not([hidden]) > :nth-child(7)) .column { bottom: 184px; } }
 .minimap { flex: none; position: relative; overflow: hidden; background: rgba(8, 13, 20, .9) !important; }
 .minimap canvas { display: block; cursor: crosshair; touch-action: none; }
 .minimap .map-toggle { min-width: 26px; display: flex; align-items: center; gap: 5px; padding: 4px 8px; font-size: 12px; color: var(--gold-hi); }
@@ -203,7 +204,9 @@
 
 /* ---------------------------------------------------------------- alert feed */
 .feed { display: flex; flex-direction: column; gap: 5px; min-height: 48px; }
-.column > .feed { flex: 1 1 48px; overflow: hidden; }
+/* Notes that do not fit wrap into a clipped second column, so none is cut in half. */
+.column > .feed { flex: 1 1 48px; overflow: hidden; flex-wrap: wrap; align-content: flex-start; }
+.column > .feed > .note { width: 100%; }
 #hud .column > .feed:empty { display: none; }
 .note { position: relative; flex: none; display: flex; pointer-events: auto; border-radius: 5px; background: rgba(11, 16, 24, .92); border: 1px solid rgba(255, 255, 255, .13); --c: #aeb8c6; }
 .note.good { --c: #7fe0b0; border-color: rgba(98, 217, 160, .4); }
@@ -358,6 +361,7 @@
   .stats { gap: 22px; padding-left: 10px; }
 }
 @media (min-width: 1500px) { #hud .dock-btn { min-width: 104px; } #hud .dock-row { gap: 10px; } }
+@media (max-height: 740px) { .insp-body { gap: 5px; padding-block: 7px; } }
 @media (max-width: 1360px) {
   .stats { gap: 11px; }
   .stat b { font-size: 14px; }
