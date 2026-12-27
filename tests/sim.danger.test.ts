@@ -128,6 +128,27 @@ describe('danger', () => {
     expect(sim.ctx.queues.get(b.id)).toContain(p.id);
   });
 
+  it('makes friends elsewhere follow a guest who runs out', () => {
+    let followed = 0;
+    for (const seed of [7, 8, 9]) {
+      const { g, sim } = make(seed);
+      run(g, 150);
+      const calm = new Map(g.state.patrons.map((p) => [p.id, sim.ctx.pm.get(p.id)!.leaveAt]));
+      fire(g, cellToWorld('1F', 32, 26));
+      run(g, 2);
+      for (const p of g.state.patrons) {
+        if (p.thought !== 'Out! Everybody out!') continue;
+        for (const o of g.state.patrons) {
+          const m = sim.ctx.pm.get(o.id)!;
+          if (o === p || o.party === undefined || o.party !== p.party || m.reason || calm.get(o.id)! < g.state.time + 100) continue;
+          expect(m.leaveAt).toBeLessThan(g.state.time + 100);
+          followed++;
+        }
+      }
+    }
+    expect(followed).toBeGreaterThan(0);
+  });
+
   it('empties the vault level when a crew breaks in, without losing the cart', () => {
     const f = full(21, undefended);
     const { g, sim, sec } = f;

@@ -701,7 +701,7 @@ export class Patrons {
   }
 
   /** When one friend goes home the others follow before long. */
-  private gather(p: Patron): void {
+  gather(p: Patron): void {
     const { ctx } = this;
     for (const o of friends(ctx, p)) {
       const m = ctx.pm.get(o.id);

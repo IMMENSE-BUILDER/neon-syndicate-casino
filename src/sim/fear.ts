@@ -111,6 +111,7 @@ export class Fear {
     const door = this.patrons.exitPlace(m);
     if (nerve(p) < 0.5 && (door.floor === p.floor || ctx.alarm.doorsClear()) && ctx.alarm.dash(p, door, 'public')) {
       m.refuge = null;
+      if (!m.reason) this.patrons.gather(p);
       m.reason = 'angry';
       m.cashedOut = true;
       p.state = 'leaving';
