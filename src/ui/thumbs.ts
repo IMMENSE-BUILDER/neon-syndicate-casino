@@ -206,7 +206,7 @@ export function buildingThumb(kind: BuildingKind, w = 84, h = 58): HTMLCanvasEle
   c.scale(k, k);
   const cx = w / k / 2;
   const tall = kind === 'camera' || kind === 'metalDetector' || kind === 'slots' || kind === 'bar' || kind === 'neonSign' || kind === 'statue' || kind === 'chandelier';
-  const i = new Iso(c, cx, tall ? 48 : 41, tall ? 16 : kind === 'palm' ? 20 : 17.5);
+  const i = new Iso(c, cx, tall ? 48 : kind === 'palm' ? 47 : 41, tall ? 16 : kind === 'palm' ? 20 : 17.5);
   if (kind !== 'chandelier') i.disc(0, -0.05, 0, 1.6, 'rgba(0,0,0,.35)');
   DRAW[kind](i);
   return canvas;

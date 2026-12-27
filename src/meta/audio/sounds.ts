@@ -153,16 +153,16 @@ export class Sounds {
 
   gunshot(o: VoiceOptions): boolean {
     return this.make(0.7, { wet: 0.55, urgent: true, ...o }, (v) => {
-      this.hiss(v, 0, 0.06, 2.2, 3200, 0.4, 'lowpass');
-      this.hiss(v, 0, 0.35, 1.1, 1500, 0.5, 'lowpass', 180);
+      this.hiss(v, 0, 0.06, 1.6, 3200, 0.4, 'lowpass');
+      this.hiss(v, 0, 0.35, 0.8, 1500, 0.5, 'lowpass', 180);
       this.tone(v, 170, 0, 0.12, 0.7, 'sine', 45);
     });
   }
 
   explosion(o: VoiceOptions): boolean {
     return this.make(2.2, { wet: 0.8, urgent: true, ...o }, (v) => {
-      this.hiss(v, 0, 1.6, 0.9, 1600, 0.4, 'lowpass', 60);
-      this.tone(v, 95, 0, 0.9, 0.7, 'sine', 28);
+      this.hiss(v, 0, 1.6, 0.6, 1600, 0.4, 'lowpass', 60);
+      this.tone(v, 95, 0, 0.9, 0.45, 'sine', 28);
     });
   }
 

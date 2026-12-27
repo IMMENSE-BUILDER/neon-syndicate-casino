@@ -26,12 +26,16 @@ export class Mixer {
     this.noise = this.makeNoise(3);
     this.master = ctx.createGain();
     const limiter = ctx.createDynamicsCompressor();
-    Object.assign(limiter.threshold, { value: -10 });
+    Object.assign(limiter.threshold, { value: -14 });
     limiter.ratio.value = 12;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.18;
     this.analyser = ctx.createAnalyser();
-    this.master.connect(limiter).connect(this.analyser).connect(ctx.destination);
+    const ceiling = ctx.createWaveShaper();
+    ceiling.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = (i - 1024) / 1024; return Math.tanh(x * 1.6) * 0.92; });
+    const intoCeiling = ctx.createGain();
+    intoCeiling.gain.value = 0.62;
+    this.master.connect(limiter).connect(intoCeiling).connect(ceiling).connect(this.analyser).connect(ctx.destination);
 
     const bus = (): GainNode => ctx.createGain();
     this.scene = { music: bus(), ambience: bus(), effects: bus(), alarm: bus() };
