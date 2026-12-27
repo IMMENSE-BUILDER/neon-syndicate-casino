@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../src/createGame';
 import { cellToWorld } from '../src/core/floors';
-import type { Game } from '../src/core/game';
+import { Game } from '../src/core/game';
 import { spotToWorld } from '../src/core/grid';
 import { starterState } from '../src/core/starter';
 import type { GameState, LedgerKey, Patron, Place } from '../src/core/types';
 import type { SecuritySystem } from '../src/security/system';
-import type { SimSystem } from '../src/sim';
+import { createSimSystems, type SimSystem } from '../src/sim';
 import { checkReferences, DAY_SECONDS, houseMoney, make, run } from './fixtures/sim';
 
 interface Full { g: Game; sim: SimSystem; sec: SecuritySystem }
@@ -56,6 +56,42 @@ describe('danger', () => {
     run(g, 280);
     expect(seated(g)).toBeGreaterThan(30);
     expect(mood(g)).toBeGreaterThan(0.55);
+  });
+
+  it('spreads hiding guests out, and keeps them hidden through a reload', () => {
+    const { g, sim } = make();
+    run(g, 150);
+    const at = cellToWorld('1F', 23, 33);
+    for (let i = 0; i < 20; i++) { fire(g, at); run(g, 1); }
+    const hidden = g.state.patrons.filter((p) => sim.ctx.pm.get(p.id)!.scare === 'hiding');
+    expect(hidden.length).toBeGreaterThan(30);
+    const near = hidden.map((p) => hidden.filter((o) => o !== p && o.floor === p.floor && Math.hypot(o.x - p.x, o.z - p.z) < 3).length);
+    expect(near.reduce((a, n) => a + n, 0) / near.length).toBeLessThan(5);
+
+    const load = (edit?: (s: GameState) => void) => {
+      const s: GameState = JSON.parse(JSON.stringify(g.state));
+      edit?.(s);
+      const copy = new Game(s);
+      const [again] = createSimSystems() as [SimSystem];
+      copy.use(again);
+      return { g: copy, sim: again };
+    };
+    const copy = load();
+    const spots = new Map(copy.g.state.patrons.filter((p) => p.scared === 'hiding').map((p) => [p.id, { x: p.x, z: p.z }]));
+    expect(spots.size).toBe(hidden.length);
+    const sheltering = copy.g.state.staff.filter((m) => m.scared).map((m) => m.id);
+    expect(sheltering.length).toBeGreaterThan(5);
+    run(copy.g, 2);
+    for (const p of copy.g.state.patrons) if (spots.has(p.id)) { expect(p.pose).toBe('sneak'); expect({ x: p.x, z: p.z }).toEqual(spots.get(p.id)); }
+    for (const id of sheltering) expect(copy.sim.ctx.sm.get(id)!.act).toBe('shelter');
+    run(copy.g, 40);
+    expect(scared(copy)).toHaveLength(0);
+    expect(copy.g.state.patrons.some((p) => p.scared) || copy.g.state.staff.some((m) => m.scared)).toBe(false);
+
+    const old = load((s) => { for (const a of [...s.patrons, ...s.staff]) delete a.scared; });
+    run(old.g, 60);
+    expect(seated(old.g)).toBeGreaterThan(10);
+    checkReferences(old.g);
   });
 
   it('empties the vault level when a crew breaks in, without losing the cart', () => {

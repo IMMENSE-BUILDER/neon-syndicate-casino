@@ -23,6 +23,10 @@ export class Alarm {
   /** An armed crew is loose below ground. */
   vaultRaid = false;
   private hazards: Hazard[] = [];
+  /** Hiding places in use, by agent. */
+  private hideouts = new Map<number, Place>();
+  /** Cells beside furniture and walls, per floor and layout. */
+  private cover: { version: number; cells: Partial<Record<FloorId, [number, number][]>> } = { version: -1, cells: {} };
   private t = 0;
 
   constructor(private ctx: SimContext) {}
@@ -81,6 +85,46 @@ export class Alarm {
     return d;
   }
 
+  private nearest(p: Place): Place | null {
+    let best: Place | null = null;
+    let near = Infinity;
+    for (const { at } of this.hazards) {
+      const d = at.floor === p.floor ? Math.hypot(at.x - p.x, at.z - p.z) : Infinity;
+      if (d < near) { near = d; best = at; }
+    }
+    return best;
+  }
+
+  private coverCells(floor: FloorId): [number, number][] {
+    const { nav } = this.ctx.game;
+    if (this.cover.version !== nav.version) this.cover = { version: nav.version, cells: {} };
+    return (this.cover.cells[floor] ??= (() => {
+      const out: [number, number][] = [];
+      const { w, d } = PLANS[floor];
+      for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
+        if (nav.walkable(floor, x, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !nav.walkable(floor, x + dx, z + dz))) out.push([x, z]);
+      }
+      return out;
+    })());
+  }
+
+  /** Something solid stands between this cell and the danger. */
+  private covered(at: Place): boolean {
+    const from = this.nearest(at);
+    if (!from) return false;
+    const d = Math.hypot(from.x - at.x, from.z - at.z) || 1;
+    const c = worldToCell(at.floor, at.x + (from.x - at.x) / d, at.z + (from.z - at.z) / d);
+    return !this.ctx.game.nav.walkable(at.floor, c.cx, c.cz);
+  }
+
+  private crowd(id: number, at: Place): number {
+    let n = 0;
+    for (const [k, h] of this.hideouts) if (k !== id && h.floor === at.floor && Math.hypot(h.x - at.x, h.z - at.z) < 3) n++;
+    return n;
+  }
+
+  leaveHideout(id: number): void { this.hideouts.delete(id); }
+
   /** Does this route run towards the danger rather than away from it? */
   private risky(a: AgentBase): boolean {
     const start = this.clearance(a);
@@ -95,19 +139,21 @@ export class Alarm {
     const { w, d } = PLANS[a.floor];
     // Raiders head for the money, so a cage is a poor place to hide.
     const cages = ctx.state.buildings.filter((b) => b.kind === 'cashier' && b.floor === a.floor).map(buildingCentre);
-    for (let i = 0; i < 14; i++) {
-      const cx = rng.int(0, w - 1);
-      const cz = rng.int(0, d - 1);
+    const nooks = this.coverCells(a.floor);
+    for (let i = 0; i < 26; i++) {
+      const [cx, cz] = i < 20 && nooks.length ? rng.pick(nooks) : [rng.int(0, w - 1), rng.int(0, d - 1)];
       if (!game.nav.walkable(a.floor, cx, cz, user)) continue;
       const at = cellToWorld(a.floor, cx, cz);
       const loot = cages.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < 9) ? 12 : 0;
-      options.push({ at, score: this.clearance(at) - 0.45 * Math.hypot(at.x - a.x, at.z - a.z) - loot });
+      // Far enough is far enough: past 15 m, cover and elbow room matter more.
+      const score = Math.min(15, this.clearance(at)) - 0.35 * Math.hypot(at.x - a.x, at.z - a.z) - loot + (this.covered(at) ? 6 : 0) - 2.5 * this.crowd(a.id, at);
+      options.push({ at, score });
     }
     options.sort((x, y) => y.score - x.score);
     for (const { at } of options.slice(0, 3)) {
       if (at.floor === a.floor && this.clearance(at) < this.clearance(a) + 2) continue;
       const spot = ctx.stand(a.id, at.floor, at.x, at.z, user);
-      if (ctx.walk(a, spot, user) && !this.risky(a)) return spot;
+      if (ctx.walk(a, spot, user) && !this.risky(a)) { this.hideouts.set(a.id, spot); return spot; }
     }
     a.path = [];
     const c = worldToCell(a.floor, a.x, a.z);

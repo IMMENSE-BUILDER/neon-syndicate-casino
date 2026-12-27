@@ -21,7 +21,10 @@ declare module '../core/types' {
     /** Set from the second visit on. */
     visits?: number;
     favourite?: GameKind | null;
+    /** Running or hiding from danger, so a reload keeps them under cover. */
+    scared?: 'running' | 'hiding';
   }
+  interface Staff { scared?: 'running' | 'hiding' }
   interface GameState { guestBook?: GuestRecord[] }
 }
 

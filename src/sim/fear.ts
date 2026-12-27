@@ -98,6 +98,7 @@ export class Fear {
     p.thought = p.tier === 'whale' ? 'Is that gunfire? Get me out of here!' : trait(p.look, 32) < 0.5 ? 'They have guns! Run!' : 'Was that a gunshot?';
     m.errand = 'flee';
     m.scare = 'startled';
+    p.scared = 'running';
     m.shock = null;
     m.t = this.ctx.rng.range(0.15, 0.9);
   }
@@ -106,6 +107,7 @@ export class Fear {
     const { ctx } = this;
     m.t = 4;
     m.scare = 'bolting';
+    p.scared = 'running';
     const door = this.patrons.exitPlace(m);
     if (nerve(p) < 0.5 && (door.floor === p.floor || ctx.alarm.doorsClear()) && ctx.alarm.dash(p, door, 'public')) {
       m.refuge = null;
@@ -125,16 +127,32 @@ export class Fear {
 
   private hide(p: Patron, m: PatronMemory): void {
     m.scare = 'hiding';
+    p.scared = 'hiding';
     m.t = 4 + 6 * (1 - nerve(p)) * (0.6 + 0.8 * this.ctx.rng.next());
     p.state = 'deciding';
     p.thought = trait(p.look, 33) < 0.5 ? 'Stay down. Do not move.' : 'Please let this be over.';
   }
 
-  private recover(p: Patron, m: PatronMemory): void {
-    const { ctx } = this;
-    ctx.unclaim(p.id);
+  calm(p: Patron, m: PatronMemory): void {
+    this.ctx.unclaim(p.id);
+    this.ctx.alarm.leaveHideout(p.id);
     m.scare = 'none';
     m.refuge = null;
+    delete p.scared;
+  }
+
+  /** Put a loaded guest back under cover, or on the run. */
+  resume(p: Patron, m: PatronMemory): void {
+    m.errand = 'flee';
+    if (p.scared === 'hiding') { this.hide(p, m); return; }
+    m.scare = 'startled';
+    m.t = 0.1;
+    p.state = 'walking';
+  }
+
+  private recover(p: Patron, m: PatronMemory): void {
+    const { ctx } = this;
+    this.calm(p, m);
     p.thirst = clamp01(p.thirst + 0.25);
     p.mood = Math.max(p.mood, 0.3 + 0.2 * nerve(p));
     m.leaveAt = Math.max(m.leaveAt, ctx.now + 40);
