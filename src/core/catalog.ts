@@ -84,7 +84,7 @@ export const CATALOG: Record<BuildingKind, BuildingDef> = {
   }),
   cashier: def({
     kind: 'cashier', name: 'Cashier Cage', blurb: 'Turns chips into cash. Understaff it and queues build.',
-    category: 'amenities', w: 6, d: 3, height: 2.8, floors: ALL_PUBLIC, cost: 45_000, upgradeCost: [55_000, 120_000],
+    category: 'amenities', w: 6, d: 3, height: 3.9, floors: ALL_PUBLIC, cost: 45_000, upgradeCost: [55_000, 120_000],
     upkeepPerHour: 80, prestige: 1, auraRadius: 4,
     seats: [-1.8, 0, 1.8].map((x) => ({ x, z: 1.3, face: P })),
     crew: [-1.8, 0, 1.8].map((x) => ({ role: 'cashier' as const, spot: { x, z: -0.2, face: 0 } })),
@@ -128,7 +128,7 @@ export const CATALOG: Record<BuildingKind, BuildingDef> = {
   }),
   camera: def({
     kind: 'camera', name: 'CCTV Camera', blurb: 'Scans patrons inside its cone. Upgrades widen it and speed detection.',
-    category: 'security', w: 1, d: 1, height: 3.4, overhead: true, floors: ['B1', '1F', '2F'], cost: 9_000, upgradeCost: [14_000, 32_000],
+    category: 'security', w: 1, d: 1, height: 4.2, overhead: true, floors: ['B1', '1F', '2F'], cost: 9_000, upgradeCost: [14_000, 32_000],
     upkeepPerHour: 15, prestige: 0, auraRadius: 0, seats: [], crew: [],
   }),
   guardPost: def({

@@ -19,11 +19,11 @@ const LOW = 1.3;
 const HIGH = 3.6;
 
 /** Cash bricks on the vault's pallets at each balance. Rises quickly early, then slows. */
-const BRICKS_FULL = 1440;
+const BRICKS_FULL = 1728;
 const VAULT_FULL = 75_000_000;
-export const bricksFor = (vault: number): number => (vault <= 0 ? 0 : Math.min(BRICKS_FULL, Math.max(1, Math.round(BRICKS_FULL * Math.sqrt(vault / VAULT_FULL)))));
+export const bricksFor = (vault: number): number => (vault <= 0 ? 0 : Math.min(BRICKS_FULL, Math.max(1, Math.round(BRICKS_FULL * (vault / VAULT_FULL) ** 0.3))));
 const PER_LAYER = 12;
-const PER_PALLET = 60;
+const PER_PALLET = 72;
 
 export class VaultShell extends Shell {
   readonly ground: THREE.Mesh;
@@ -34,6 +34,8 @@ export class VaultShell extends Shell {
   private upgrades = new THREE.Group();
   private upgradeKey = '';
   private spin = 0;
+
+  protected partition(): void { /* B1 has no wings. */ }
 
   constructor(mats: Materials) {
     super('B1', mats);
@@ -290,10 +292,8 @@ export class VaultShell extends Shell {
     // Barred cash cages along the north and west walls.
     for (let i = 0; i < 6; i++) b.at(this.X(2.3 + i * 1.95), 0, this.Z(1.45), () => cage(b, i));
     for (let i = 0; i < 2; i++) b.at(this.X(1.45), 0, this.Z(4 + i * 7.4), () => cage(b, i + 3), Math.PI / 2);
-    for (const z of [5.4, 10.6]) {
-      b.rod(S.blackMetal, [this.X(1), 3.3, this.Z(z)], [this.X(15.8), 3.3, this.Z(z)], 0.05, 6);
-      for (let k = 0; k < 4; k++) b.box(S.blackMetal, 1.8, 0.06, 0.16, this.X(3.2 + k * 3.3), 3.18, this.Z(z)).box(S.tubeWhite, 1.7, 0.03, 0.1, this.X(3.2 + k * 3.3), 3.15, this.Z(z)).mark('tube', this.X(3.2 + k * 3.3), 2, this.Z(z));
-    }
+    // Strip lights are fixed to the walls so nothing crosses the view of the floor.
+    for (const z of [5.4, 10.6]) for (let k = 0; k < 4; k++) b.mark('tube', this.X(3.2 + k * 3.3), 2, this.Z(z));
     b.at(this.X(14.9), 0, this.Z(13.7), () => {
       b.box(S.gunmetal, 1.3, 0.05, 0.7, 0, 0.8, 0, 0.02).box(S.gunmetal, 1.2, 0.76, 0.6, 0, 0, 0, 0.02);
       for (const x of [-0.35, 0.3]) b.box(S.white, 0.34, 0.22, 0.32, x, 0.85, 0, 0.04).box(S.neonTeal, 0.14, 0.04, 0.02, x, 0.98, 0.165);

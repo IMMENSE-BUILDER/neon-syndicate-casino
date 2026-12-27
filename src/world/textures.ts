@@ -143,8 +143,8 @@ const concrete = (): Tile => {
   return make(3, (x, y, i) => {
     const pit = step(0.68, 0.8, fine[i]);
     const seam = Math.max(1 - step(0, 5, Math.min(x % 512, 512 - (x % 512))), 1 - step(0, 5, Math.min(y % 512, 512 - (y % 512))));
-    const k = 118 + big[i] * 60 + fine[i] * 26 - pit * 30 - step(0.52, 0.75, stain[i]) * 40 - seam * 42 - (crack[i] > 0.6 ? 34 : 0);
-    return { c: [k * 0.98, k, k * 1.01], r: 1.05 - step(0.52, 0.7, stain[i]) * 0.45, h: big[i] * 0.3 + fine[i] * 0.2 - pit * 0.4 - seam * 0.8 - (crack[i] > 0.6 ? 0.4 : 0) };
+    const k = 118 + big[i] * 60 + fine[i] * 26 - pit * 30 - step(0.52, 0.75, stain[i]) * 13 - seam * 30 - step(0.55, 0.8, crack[i]) * 12;
+    return { c: [k * 0.98, k, k * 1.01], r: 1.05 - step(0.52, 0.7, stain[i]) * 0.45, h: big[i] * 0.3 + fine[i] * 0.2 - pit * 0.4 - seam * 0.8 - step(0.55, 0.8, crack[i]) * 0.2 };
   });
 };
 
@@ -259,7 +259,7 @@ export function buildTextures(anisotropy: number): TextureSet {
   // Order must match `Layer` in geo.ts, starting at 1.
   const recipes: (() => Tile)[] = [
     wood, marble, blackMarble, leather, felt, brushed, concrete, fabric, rock,
-    () => carpet('#560a1a', '#2c0615', '#94642e', '#42143e', 151), () => carpet('#33211c', '#1f1413', '#6e543a', '#48222a', 161),
+    () => carpet('#560a1a', '#2c0615', '#94642e', '#42143e', 151), () => carpet('#33153f', '#241030', '#6d5136', '#451a48', 161),
     tiles, cash, steel,
   ];
   const albedo = new Uint8Array(S * S * 4 * LAYERS);

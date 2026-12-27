@@ -1,22 +1,27 @@
 import * as THREE from 'three';
 import { SHAFTS, PLANS, WINGS, type Shaft, type Wing } from '../core/floors';
 import type { Agent, FloorId, GameState } from '../core/types';
-import { Builder, drape, Layer, surf } from './geo';
+import { Builder, Layer, surf } from './geo';
 import type { Splat } from './lightfield';
 import type { Materials } from './material';
 import { S } from './surfaces';
 
 /** A wall that stands tall on the far side of the view and drops to a kerb on the near side. */
-interface Cutaway { mesh: THREE.Object3D; nx: number; nz: number; h: number }
+interface Cutaway { mesh: THREE.Object3D; nx: number; nz: number; h: number; wing?: string; near?: boolean }
 
 const FRUSTUM_PAD = 1;
+/** Both wings of a floor are this wide. */
+export const WING = 8;
 
 export abstract class Shell {
+  abstract readonly ground: THREE.Mesh;
   readonly root = new THREE.Group();
   protected cutaways: Cutaway[] = [];
   protected lamps: Splat[] = [];
   private doors: { shaft: Shaft; left: THREE.Mesh; right: THREE.Mesh; open: number; dir: number }[] = [];
-  protected wings = new Map<string, { group: THREE.Group; cut: Cutaway[] }>();
+  protected wings = new Map<string, { group: THREE.Group; cut: Cutaway[]; lamps: Splat[] }>();
+  /** Outer edges of a wing, shown once it is bought. */
+  private gated: { mesh: THREE.Object3D; wing: string }[] = [];
 
   constructor(readonly floor: FloorId, protected mats: Materials) { this.root.name = `shell-${floor}`; }
 
@@ -24,13 +29,7 @@ export abstract class Shell {
   get d(): number { return PLANS[this.floor].d; }
 
   /** Pools from wall lamps and signs that are part of the building itself. */
-  splats(state: GameState): Splat[] {
-    const locked = WINGS.filter((w) => w.floor === this.floor && !state.wings.includes(w.id));
-    return [...this.lamps, ...locked.map((w): Splat => ({
-      x: (w.x0 + w.x1 + 1) / 2 - this.w / 2, z: (w.z0 + w.z1 + 1) / 2 - this.d / 2,
-      rx: (w.x1 - w.x0 + 1) / 2 + 0.3, rz: (w.z1 - w.z0 + 1) / 2 + 2, ao: 2.6, shape: 1,
-    }))];
-  }
+  splats(): Splat[] { return [...this.lamps, ...[...this.wings.values()].flatMap((w) => w.lamps)]; }
 
   protected mesh(b: Builder, shadow = true, parent: THREE.Object3D = this.root, mat: THREE.Material = this.mats.solid): THREE.Mesh {
     const m = new THREE.Mesh(b.build(), mat);
@@ -60,6 +59,13 @@ export abstract class Shell {
     this.cutaways.push(c);
     return c;
   }
+
+  /** A balustrade or edge that appears only where the wall has dropped away. */
+  protected nearEdge(b: Builder, nx: number, nz: number, wing?: string, mat = this.mats.solid as THREE.Material): void {
+    this.cutaways.push({ mesh: this.mesh(b, true, this.root, mat), nx, nz, h: 0, near: true, wing });
+  }
+
+  protected gate(mesh: THREE.Object3D, wing: string | undefined): void { if (wing) this.gated.push({ mesh, wing }); }
 
   /** Four frames, each with x along the wall and z facing the room. */
   protected side(b: Builder, i: number, fn: (len: number) => void, inset = 0): void {
@@ -108,7 +114,10 @@ export abstract class Shell {
     for (const s of SHAFTS) if (s.floor === this.floor) this.elevator(s, dirOf(s), H, s.id === 'patron' ? 'lux' : 'service');
   }
 
-  /** Hoardings, dust sheets and work lamps that close off an unbought wing. */
+  /** The finished wall that stands between the open casino and an unbought wing. */
+  protected abstract partition(b: Builder, w: Wing, len: number): void;
+
+  /** Closes an unbought wing behind a finished wall, so the open rooms read as complete. */
   protected closeWing(w: Wing): void {
     const group = new THREE.Group();
     this.root.add(group);
@@ -116,43 +125,14 @@ export abstract class Shell {
     const west = w.x0 === 0;
     const x = (west ? w.x1 + 1 : w.x0) - this.w / 2;
     const z0 = w.z0 - this.d / 2;
-    const cut: Cutaway[] = [];
-    const partition = (H: number, posters: boolean): Builder => {
-      const b = new Builder();
-      const draw = (): void => {
-        b.box(S.ebony, len, H, 0.16, len / 2, 0, 0);
-        b.box(S.brass, len, 0.07, 0.24, len / 2, H, 0, 0.02).box(S.brass, len, 0.1, 0.2, len / 2, 0, 0, 0.02);
-        for (let i = 0; i <= len; i += 3.8) b.box(S.brass, 0.1, H + 0.1, 0.24, Math.min(i, len), 0, 0, 0.02);
-        if (!posters) return;
-        for (let i = 1.9; i < len; i += 3.8) {
-          const k = Math.round(i / 3.8);
-          if (k % 3 === 1) b.quad(surf('#0c0810', 0.5, 0, { art: 'hoarding', emis: 0.35 }), 3.1, 2.15, i, 1.75, 0.09);
-          else for (let f = 0; f < 11; f++) b.cyl(S.velvetPurple, 0.17, 0.15, H - 0.25, i - 1.65 + f * 0.33, 0.1, 0.1, 8);
-        }
-      };
-      // Local z faces the playable side.
-      if (west) b.at(x, 0, z0 + len, draw, Math.PI / 2); else b.at(x, 0, z0, draw, -Math.PI / 2);
-      return b;
-    };
-    this.mesh(partition(0.95, false), true, group);
-    cut.push(this.cutaway(partition(3.3, true), west ? -1 : 1, 0, group));
-    const b = new Builder();
-    const cx = (w.x0 + w.x1 + 1) / 2 - this.w / 2;
-    for (let i = 0; i < len / 6; i++) {
-      const z = z0 + 4 + i * 6;
-      b.at(cx + (i % 2 ? 1.4 : -1.2), 0, z, () => {
-        if (i % 3 === 0) {
-          for (const [a, c] of [[-1, -0.6], [1, -0.6], [-1, 0.6], [1, 0.6]]) b.cyl(S.steel, 0.035, 0.035, 2.8, a, 0, c, 8);
-          b.box(S.bark, 2.2, 0.06, 1.3, 0, 1.4, 0).box(S.bark, 2.2, 0.06, 1.3, 0, 2.6, 0).rod(S.steel, [-1, 0.1, 0.6], [1, 1.4, 0.6], 0.025).rod(S.steel, [1, 1.4, 0.6], [-1, 2.6, 0.6], 0.025);
-        } else if (i % 3 === 1) {
-          b.add(drape(2.1, 0.95, 1.2, i), S.dust).add(drape(1.0, 1.5, 0.9, i + 3).translate(0.4, 0, 0), S.dust);
-        } else {
-          b.box(S.bark, 1, 0.7, 0.8, 0, 0, 0, 0.02).box(S.bark, 0.7, 0.5, 0.6, 0.1, 0.7, 0, 0.02).cyl(S.steel, 0.03, 0.03, 1.7, 1.3, 0, 0, 8).box(S.lampShade, 0.36, 0.24, 0.1, 1.3, 1.6, 0.05).mark('work', 1.3, 1.6, 0.2);
-        }
-      }, i * 1.3);
-    }
-    this.mesh(b, true, group);
-    this.wings.set(w.id, { group, cut });
+    const first = this.lamps.length;
+    // Local z faces the playable side.
+    const face = (b: Builder, fn: () => void): Builder => (west ? b.at(x, 0, z0 + len, fn, Math.PI / 2) : b.at(x, 0, z0, fn, -Math.PI / 2));
+    const low = new Builder();
+    this.mesh(face(low, () => kerb(low, 0, len)), true, group);
+    const tall = new Builder();
+    const cut = [this.cutaway(face(tall, () => this.partition(tall, w, len)), west ? -1 : 1, 0, group)];
+    this.wings.set(w.id, { group, cut, lamps: this.lamps.splice(first) });
   }
 
   private openWing(id: string): void {
@@ -171,16 +151,21 @@ export abstract class Shell {
       if (open && this.wings.has(w.id)) { this.openWing(w.id); changed = true; }
       else if (!open && !this.wings.has(w.id)) { this.closeWing(w); changed = true; }
     }
+    if (changed) {
+      const shut = (west: boolean): number => (WINGS.some((w) => this.wings.has(w.id) && (w.x0 === 0) === west) ? 1 : 0);
+      ((this.ground.material as THREE.Material).userData.wings.value as THREE.Vector2).set(shut(true), shut(false));
+      for (const g of this.gated) g.mesh.visible = !this.wings.has(g.wing);
+    }
     return changed;
   }
 
   update(dt: number, yaw: number, agents: Agent[], _state: GameState): void {
     const cx = Math.sin(yaw), cz = Math.cos(yaw);
     for (const c of this.cutaways) {
-      const goal = c.nx * cx + c.nz * cz > 0.05 ? 0 : 1;
+      const goal = c.nx * cx + c.nz * cz > 0.05 === !!c.near ? 1 : 0;
       c.h += (goal - c.h) * (1 - Math.exp(-dt * 9));
       if (Math.abs(goal - c.h) < 0.004) c.h = goal;
-      c.mesh.visible = c.h > 0.01;
+      c.mesh.visible = c.h > 0.01 && !(c.wing && this.wings.has(c.wing));
       c.mesh.scale.y = Math.max(0.01, c.h);
     }
     for (const d of this.doors) {
@@ -194,9 +179,14 @@ export abstract class Shell {
   }
 }
 
+/** Low mahogany and brass edge left standing where a wall is cut away. */
+export function kerb(b: Builder, a: number, c: number): void {
+  b.box(S.cut, c - a, 0.62, 0.42, (a + c) / 2, 0, -0.21, 0.03).box(S.mahoganyDark, c - a, 0.56, 0.05, (a + c) / 2, 0, 0.02).box(S.brass, c - a, 0.035, 0.07, (a + c) / 2, 0.52, 0.03);
+}
+
 /** Panelled mahogany wall, x along its length, z facing the room, built outward behind z = 0. */
 export function panelWall(b: Builder, len: number, H: number, opt: { bay?: number; skip?: [number, number][]; rich?: boolean } = {}): void {
-  const bay = len / Math.round(len / (opt.bay ?? 3.8));
+  const bay = len / Math.max(1, Math.round(len / (opt.bay ?? 3.8)));
   const n = Math.round(len / bay);
   const free = (x: number, r: number): boolean => !(opt.skip ?? []).some(([a, c]) => x + r > a && x - r < c);
   b.box(S.mahoganyDark, len, H, 0.22, len / 2, 0, -0.11);
