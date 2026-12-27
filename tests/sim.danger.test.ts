@@ -115,6 +115,21 @@ describe('danger', () => {
     }
   });
 
+  it('finds a way out from the edge of the gunfire', () => {
+    const { g, sim } = make();
+    const { alarm } = sim.ctx;
+    run(g, 150);
+    fire(g, cellToWorld('1F', 27, 15));
+    const edge = g.state.patrons.filter((p) => p.floor === '1F' && alarm.threat(p) && !alarm.threat(p, 0.5));
+    expect(edge.length).toBeGreaterThan(5);
+    let stuck = 0;
+    for (const p of edge) {
+      for (let i = 0; i < 100; i++) if (!alarm.escape({ ...p, path: [] }, 'public')) stuck++;
+      alarm.leaveHideout(p.id);
+    }
+    expect(stuck / (edge.length * 100)).toBeLessThan(0.01);
+  });
+
   it('holds the queue while a table is in danger', () => {
     const { g, sim } = make();
     run(g, 150);

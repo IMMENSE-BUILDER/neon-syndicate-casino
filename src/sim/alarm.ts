@@ -151,11 +151,12 @@ export class Alarm {
       const score = Math.min(15, this.clearance(at)) - 0.35 * Math.hypot(at.x - a.x, at.z - a.z) - loot + (this.covered(at) ? 6 : 0) - 4 * this.crowd(a.id, at) - (this.threat(at) ? 30 : 0);
       options.push({ at, score });
     }
-    options.sort((x, y) => y.score - x.score);
     // Next to the shooting, any spot in the outer half of the danger area beats staying put.
     const share = this.threat(a, 0.5) ? 0.5 : 1;
-    for (const { at } of options.slice(0, 4)) {
-      if (at.floor === a.floor && this.clearance(at) < this.clearance(a) + 2) continue;
+    const here = this.clearance(a);
+    const useful = options.filter(({ at }) => (at.floor !== a.floor || this.clearance(at) >= here + 2) && !(this.threat(at) && this.threat(at, share)));
+    useful.sort((x, y) => y.score - x.score);
+    for (const { at } of useful.slice(0, 4)) {
       const spot = ctx.stand(a.id, at.floor, at.x, at.z, user);
       if (this.threat(spot) && this.threat(spot, share)) continue;
       if (ctx.walk(a, spot, user) && !this.risky(a)) { this.hideouts.set(a.id, spot); return spot; }
