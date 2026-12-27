@@ -3,7 +3,7 @@ import { CATEGORIES } from '../core/catalog';
 import { FLOORS } from '../core/types';
 import type { ViewFactory } from '../engine/view';
 import { EVENT_INFO } from '../meta/events';
-import { loadProblem, SAVE_KEY } from '../meta/save';
+import { loadProblem, rejectedKept, SAVE_KEY } from '../meta/save';
 import { createBanner, createSquad } from './crisis';
 import { createCctvCard } from './cctvCard';
 import { clock, h, icon, setAttr, setText } from './dom';
@@ -119,7 +119,7 @@ export const createUiViews: ViewFactory = (ctx) => {
 
   hud.savePrefs();
   const problem = loadProblem();
-  if (problem) game.bus.emit('notify', { title: 'Save could not be read', body: 'It was damaged, so a new casino was opened. The old data is kept in this browser.', severity: 'warn' });
+  if (problem) game.bus.emit('notify', { title: 'Save could not be read', body: `It was damaged, so a new casino was opened. ${rejectedKept() ? 'The old data is kept in this browser.' : 'Browser storage had no room for a copy of the old data.'}`, severity: 'warn' });
   if (!hud.prefs.guideDone) hud.startGuide();
 
   let acc = TICK;

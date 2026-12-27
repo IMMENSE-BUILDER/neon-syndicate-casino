@@ -177,6 +177,9 @@ export const writeSave = (s: GameState): boolean => {
 export const clearSave = (): void => { try { storage()?.removeItem(SAVE_KEY); } catch { /* storage blocked: nothing to clear */ } };
 
 let problem: string | null = null;
+let kept = false;
+/** Whether a copy of the refused save could be stored. */
+export const rejectedKept = (): boolean => kept;
 /** Why the last load was refused, if it was. */
 export const loadProblem = (): string | null => problem;
 
@@ -189,8 +192,9 @@ export function loadSave(): GameState | null {
     return parseSave(json);
   } catch (e) {
     problem = e instanceof Invalid ? e.message : 'unreadable data';
-    try { storage()?.setItem(REJECTED_KEY, json); } catch { /* no room to keep a copy */ }
+    // Free the original first: storage may not have room for both copies.
     clearSave();
+    try { storage()?.setItem(REJECTED_KEY, json); kept = true; } catch { kept = false; }
     return null;
   }
 }
