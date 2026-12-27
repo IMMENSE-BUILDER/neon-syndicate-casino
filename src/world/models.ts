@@ -254,28 +254,47 @@ function cashier(l: Level): Model {
   // Side and back walls of the booth.
   for (const s of [-1, 1]) {
     b.box(S.mahogany, 0.1, 1.05, 1.9, s * 2.9, 0.06, -0.4, 0.02);
-    for (let k = 0; k < 13; k++) b.rod(trim, [s * 2.9, 1.1, -1.25 + k * 0.15], [s * 2.9, 2.3, -1.25 + k * 0.15], 0.012, 5);
-    b.box(trim, 0.07, 0.06, 2, s * 2.9, 2.3, -0.4, 0.015);
+    for (let k = 0; k < 13; k++) b.rod(trim, [s * 2.9, 1.1, -1.25 + k * 0.15], [s * 2.9, pick(l, 2.47, 2.67, 2.82), -1.25 + k * 0.15], 0.015, 5);
   }
   b.box(S.mahogany, 5.9, 1.9, 0.1, 0, 0.06, -1.4, 0.02).box(trim, 5.96, 0.05, 0.14, 0, 1.95, -1.4, 0.015);
-  // Cage front: posts, bars and arched windows.
-  for (const x of [-2.9, -0.9, 0.9, 2.9]) b.box(trim, 0.11, 1.4, 0.11, x, 1.1, 0.7, 0.025).sphere(trim, 0.09, x, 2.62, 0.7, 1, 12).box(trim, 0.16, 0.06, 0.16, x, 2.48, 0.7, 0.02);
-  b.box(trim, 5.9, 0.07, 0.1, 0, 2.26, 0.7, 0.02).box(trim, 5.9, 0.05, 0.08, 0, 2.46, 0.7, 0.015);
-  for (let k = 0; k < 40; k++) b.rod(trim, [-2.87 + k * 0.147, 2.3, 0.7], [-2.87 + k * 0.147, 2.48, 0.7], 0.01, 4);
-  for (const x of [-1.8, 0, 1.8]) {
-    const w = x === 0 ? 0.84 : 0.84;
-    for (let k = 0; k < 12; k++) {
-      const o = -w + 0.08 + (k / 11) * (w * 2 - 0.16);
-      const inWindow = Math.abs(o) < 0.36;
-      b.rod(trim, [x + o, inWindow ? 1.5 + Math.sqrt(0.13 - o * o) * 0.6 : 1.1, 0.7], [x + o, 2.28, 0.7], 0.013, 5);
-    }
-    b.add(new THREE.TorusGeometry(0.36, 0.022, 6, 20, Math.PI).scale(1, 0.62, 1).translate(x, 1.5, 0.7), trim).box(trim, 0.04, 0.42, 0.04, x - 0.36, 1.1, 0.7).box(trim, 0.04, 0.42, 0.04, x + 0.36, 1.1, 0.7);
-    b.box(S.blackGloss, 0.34, 0.26, 0.05, x + 0.55, 1.12, 0.35, 0.015).box(S.neonTeal, 0.28, 0.18, 0.01, x + 0.55, 1.16, 0.322).box(trim, 0.4, 0.02, 0.2, x, 1.1, 0.72, 0.008);
-    for (let k = 0; k < 4; k++) b.cyl(surf(CHIP_COLORS[k], 0.4), 0.03, 0.03, 0.05 + (k % 3) * 0.03, x - 0.62 + k * 0.07, 1.1, 0.55, 10);
-    b.box(S.lampShade, 0.5, 0.03, 0.09, x, 2.22, 0.6);
-    if (l > 1) glass.quad(surf('#bfe4ff', 0.05, 0.1), 1.6, 1.1, x, 1.7, 0.74);
+  // Cage front: heavy posts, arched grilles and a scrolled crown.
+  const top = pick(l, 2.75, 2.95, 3.1);
+  for (const x of [-2.9, -0.9, 0.9, 2.9]) {
+    b.box(trim, 0.17, 0.2, 0.17, x, 1.1, 0.7, 0.03).lathe(trim, [[0.075, 1.3], [0.06, 1.4], [0.06, top - 0.2], [0.11, top - 0.1], [0.12, top]], x, 0, 0.7, 16);
+    b.box(trim, 0.26, 0.08, 0.26, x, top, 0.7, 0.02).lathe(trim, [[0.09, 0], [0.04, 0.06], [0.11, 0.18], [0.09, 0.26], [0.02, 0.34], [0.02, 0.42], [0, 0.44]], x, top + 0.08, 0.7, 14);
   }
-  b.box(S.blackGloss, 2.6, 0.42, 0.07, 0, 2.52, 0.76, 0.03).quad(surf('#fff', 0.4, 0, { art: 'signCashier', emis: 1.4 }), 2.5, 0.36, 0, 2.73, 0.8);
+  b.box(S.mahogany, 5.9, 0.16, 0.2, 0, top - 0.28, 0.7, 0.03).box(trim, 5.9, 0.05, 0.26, 0, top - 0.12, 0.7, 0.02).box(trim, 5.9, 0.03, 0.24, 0, top - 0.32, 0.7, 0.01);
+  for (const s of [-1, 1]) {
+    b.box(S.mahogany, 0.2, 0.16, 2.1, s * 2.9, top - 0.28, -0.4, 0.03).box(trim, 0.26, 0.05, 2.1, s * 2.9, top - 0.12, -0.4, 0.02);
+    b.box(trim, 0.17, top - 0.2, 0.17, s * 2.9, 0.06, -1.35, 0.03);
+  }
+  const scroll = (x: number, y: number, r: number, s: number): void => {
+    b.tube(trim, Array.from({ length: 15 }, (_, i): [number, number, number] => { const a = i * 0.62, k = r * (1 - i / 17); return [x + s * (Math.cos(a) * k), y + Math.sin(a) * k, 0.7]; }), 0.016, 34, 5);
+  };
+  for (const x of [-1.9, 0, 1.9]) {
+    const w = 0.86, spring = 1.62;
+    for (let k = 0; k < 13; k++) {
+      const o = -w + (k / 12) * w * 2;
+      const open = Math.abs(o) < 0.42;
+      b.rod(trim, [x + o, open ? spring + Math.sqrt(0.1764 - o * o) * 0.8 : 1.1, 0.7], [x + o, top - 0.3, 0.7], 0.017, 6);
+    }
+    b.add(new THREE.TorusGeometry(0.42, 0.034, 8, 22, Math.PI).scale(1, 0.8, 1).translate(x, spring, 0.7), trim);
+    for (const s of [-1, 1]) { b.box(trim, 0.055, spring - 1.1, 0.055, x + s * 0.42, 1.1, 0.7, 0.01); scroll(x + s * 0.24, top + 0.13, 0.13, s); scroll(x + s * 0.55, top + 0.1, 0.1, -s); }
+    b.box(trim, w * 2, 0.035, 0.05, x, 1.36, 0.69).box(S.blackGloss, 0.34, 0.26, 0.05, x + 0.62, 1.12, 0.35, 0.015).box(S.neonTeal, 0.28, 0.18, 0.01, x + 0.62, 1.16, 0.322).box(trim, 0.5, 0.025, 0.26, x, 1.1, 0.74, 0.01);
+    for (let k = 0; k < 4; k++) b.cyl(surf(CHIP_COLORS[k], 0.4), 0.03, 0.03, 0.05 + (k % 3) * 0.03, x - 0.66 + k * 0.07, 1.1, 0.55, 10);
+    b.box(S.lampShade, 0.7, 0.035, 0.09, x, top - 0.36, 0.58);
+    if (l > 1) glass.quad(surf('#bfe4ff', 0.05, 0.1), 1.6, 1.2, x, 1.75, 0.75);
+  }
+  // Velvet ropes between the queues.
+  for (const x of [-1, 1]) {
+    for (const z of [1.1, 1.92]) b.lathe(S.gold, [[0.17, 0], [0.17, 0.025], [0.05, 0.05], [0.028, 0.08], [0.028, 0.86], [0.045, 0.88], [0.05, 0.93], [0, 0.99]], x, 0, z, 14);
+    b.tube(S.velvetRed, Array.from({ length: 7 }, (_, k): [number, number, number] => [x, 0.84 - Math.sin((k / 6) * Math.PI) * 0.22, 1.1 + (k / 6) * 0.82]), 0.03, 14, 7);
+  }
+  // Pediment sign.
+  const crown = new THREE.Shape();
+  crown.moveTo(-1.45, 0); crown.lineTo(1.45, 0); crown.lineTo(1.45, 0.34); crown.quadraticCurveTo(0.8, 0.42, 0, 0.78); crown.quadraticCurveTo(-0.8, 0.42, -1.45, 0.34); crown.closePath();
+  b.add(new THREE.ExtrudeGeometry(crown, { depth: 0.12, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }).translate(0, top, 0.72), trim);
+  b.box(S.blackGloss, 2.6, 0.38, 0.05, 0, top + 0.02, 0.86, 0.02).quad(surf('#fff', 0.4, 0, { art: 'signCashier', emis: 1.6 }), 2.5, 0.34, 0, top + 0.21, 0.892);
   // Back office: safes, pigeonholes and cash.
   for (const [x, h] of [[-2.35, 1.1], [-1.65, 0.8], [2.3, 1.15]]) b.box(S.gunmetal, 0.62, h, 0.5, x, 0.06, -1.05, 0.03).cyl(S.chrome, 0.02, 0.02, 0.01, x, 0.5, -0.8, 6).at(x, h * 0.6, -0.79, () => b.torus(S.chrome, 0.08, 0.012, 0, 0, 0, 14, false).box(S.brass, 0.05, 0.05, 0.03), 0);
   b.box(S.mahoganyDark, 2.6, 1.25, 0.36, 0.35, 0.06, -1.14, 0.02);
@@ -285,8 +304,7 @@ function cashier(l: Level): Model {
   }
   if (l > 1) for (const s of [-1, 1]) b.box(S.neonAmber, 0.03, 1.1, 0.03, s * 2.97, 1.15, 0.77);
   if (l === 3) {
-    b.quad(surf('#fff', 0.4, 0, { art: 'crest', layer: Layer.neon, emis: 1.8 }), 0.62, 0.62, 0, 3.12, 0.78).box(S.neonPink, 5.9, 0.025, 0.025, 0, 2.52, 0.76);
-    for (const x of [-2.9, 2.9]) b.lathe(S.gold, [[0.12, 2.6], [0.05, 2.7], [0.13, 2.86], [0.02, 3.05]], x, 0, 0.7, 14);
+    b.quad(surf('#fff', 0.4, 0, { art: 'crest', layer: Layer.neon, emis: 1.8 }), 0.5, 0.5, 0, top + 0.98, 0.8).box(S.neonPink, 5.9, 0.03, 0.03, 0, top - 0.2, 0.83);
   }
   return { solid: b.build(), glass: l > 1 ? glass.build() : null, light: [shade(6, 2.9), light(3.4, AMBER, 0.55 + l * 0.1, -1.5, 0.5), light(3.4, AMBER, 0.55 + l * 0.1, 1.5, 0.5)] };
 }
@@ -533,24 +551,29 @@ function neonSign(l: Level): Model {
 }
 
 /** Camera hardware only. Lens looks along +z and down; the security views draw the cone. */
+/** Security camera on a ceiling mount: rosette, drop pole, yoke and a housing big enough to read from above. */
 function camera(l: Level): Model {
   const b = new Builder();
-  // Short length of ceiling truss.
-  for (const y of [3.72, 3.92]) for (const z of [-0.09, 0.09]) if (y > 3.8 || z < 0) b.rod(S.blackMetal, [-0.6, y, y > 3.8 ? z : 0], [0.6, y, y > 3.8 ? z : 0], 0.018, 6);
-  for (let k = 0; k < 6; k++) { const x = -0.6 + k * 0.2; for (const z of [-0.09, 0.09]) b.rod(S.blackMetal, [x, 3.92, z], [x + 0.1, 3.72, 0], 0.009, 4).rod(S.blackMetal, [x + 0.1, 3.72, 0], [x + 0.2, 3.92, z], 0.009, 4); }
-  const white = pick(l, surf('#c9ced4', 0.4, 0.2), surf('#e6e8ea', 0.35, 0.1), surf('#d8dce0', 0.3, 0.2));
-  b.cyl(S.steel, 0.035, 0.035, 0.24, 0, 3.5, 0, 10);
+  const shell = pick(l, surf('#dfe2e4', 0.35, 0.05), surf('#eef0f1', 0.3, 0.05), surf('#f2f3f4', 0.25, 0.05));
+  const lens = surf('#1c3350', 0.04, 0.5);
+  const led = surf('#ff3030', 0.4, 0, { emis: 5 });
+  b.lathe(shell, [[0, 4.12], [0.17, 4.12], [0.19, 4.14], [0.19, 4.17], [0, 4.19]], 0, 0, 0, 24).torus(S.brass, 0.188, 0.014, 0, 4.13, 0, 24);
+  b.lathe(S.gunmetal, [[0.032, 3.42], [0.032, 4.0], [0.08, 4.12]], 0, 0, 0, 14);
   if (l < 3) {
-    b.at(0, 3.42, 0, () => {
-      const k = l === 1 ? 1 : 1.2;
-      b.box(white, 0.15 * k, 0.14 * k, 0.42 * k, 0, -0.07 * k, 0.02, 0.025).box(white, 0.18 * k, 0.02, 0.5 * k, 0, 0.08 * k, 0.05, 0.008).box(S.blackGloss, 0.13 * k, 0.12 * k, 0.03, 0, -0.06 * k, 0.225 * k, 0.01);
-      b.at(0, 0, 0.24 * k, () => b.cyl(S.blackMetal, 0.045 * k, 0.045 * k, 0.05, 0, 0, 0, 14).cyl(surf('#29425e', 0.05, 0.5), 0.032 * k, 0.032 * k, 0.055, 0, 0, 0, 14), 0, Math.PI / 2);
-      b.sphere(surf('#ff3030', 0.4, 0, { emis: 5 }), 0.012 * k, 0.045 * k, 0.045 * k, 0.245 * k, 1, 6);
-      if (l === 2) for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; b.sphere(surf('#ff6a6a', 0.4, 0, { emis: 1.6 }), 0.008, Math.cos(a) * 0.062, Math.sin(a) * 0.058, 0.29, 1, 5); }
-    }, 0, 0.62);
+    const k = l === 1 ? 1 : 1.18;
+    for (const s of [-1, 1]) b.box(S.gunmetal, 0.03, 0.26, 0.09, s * 0.17 * k, 3.18, 0, 0.01);
+    b.box(S.gunmetal, 0.37 * k, 0.035, 0.1, 0, 3.42, 0, 0.012);
+    b.at(0, 3.24, 0, () => {
+      b.box(shell, 0.27 * k, 0.25 * k, 0.8 * k, 0, -0.125 * k, 0, 0.04).box(shell, 0.31 * k, 0.03, 0.96 * k, 0, 0.14 * k, 0.05, 0.014).box(S.gunmetal, 0.32 * k, 0.034, 0.12 * k, 0, 0.14 * k, -0.24 * k, 0.01);
+      b.box(S.blackGloss, 0.25 * k, 0.21 * k, 0.04, 0, -0.105 * k, 0.4 * k, 0.015).box(l === 1 ? surf('#2b5fae', 0.4) : S.gold, 0.294 * k, 0.03, 0.3 * k, 0, -0.03, -0.06);
+      b.at(0, 0, 0.4 * k, () => b.cyl(S.blackMetal, 0.1 * k, 0.1 * k, 0.2, 0, 0, 0, 20).cyl(S.blackMetal, 0.115 * k, 0.13 * k, 0.12, 0, 0.18, 0, 20).torus(S.chrome, 0.12 * k, 0.01, 0, 0.29, 0, 20).cyl(lens, 0.095 * k, 0.095 * k, 0.01, 0, 0.297, 0, 20), 0, Math.PI / 2);
+      b.sphere(led, 0.022 * k, 0.1 * k, 0.085 * k, 0.42 * k, 1, 8);
+      if (l === 2) for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; b.sphere(surf('#ff6a6a', 0.4, 0, { emis: 1.6 }), 0.012, Math.cos(a) * 0.13, Math.sin(a) * 0.12, 0.49, 1, 5); }
+    }, 0, 0.42);
   } else {
-    b.lathe(white, [[0.04, 3.52], [0.17, 3.5], [0.2, 3.44], [0.2, 3.34], [0.17, 3.32]], 0, 0, 0, 24).lathe(surf('#0a1018', 0.05, 0.4), [[0, 3.16], [0.08, 3.17], [0.14, 3.22], [0.165, 3.32]], 0, 0, 0, 24).torus(S.neonTeal, 0.2, 0.008, 0, 3.39, 0, 28);
-    b.sphere(surf('#ff3030', 0.4, 0, { emis: 5 }), 0.014, 0.1, 3.3, 0.14, 1, 6).at(0, 3.2, 0.07, () => b.sphere(surf('#5a7fa8', 0.05, 0.6), 0.04, 0, 0, 0, 1, 10));
+    b.lathe(shell, [[0.36, 3.12], [0.37, 3.2], [0.34, 3.32], [0.2, 3.42], [0.05, 3.44]], 0, 0, 0, 30).lathe(surf('#0a1420', 0.04, 0.4), [[0, 2.82], [0.14, 2.84], [0.25, 2.92], [0.31, 3.03], [0.33, 3.13]], 0, 0, 0, 30);
+    b.torus(S.neonTeal, 0.365, 0.014, 0, 3.17, 0, 36).torus(S.gold, 0.34, 0.012, 0, 3.32, 0, 30);
+    b.sphere(led, 0.026, 0.2, 3.24, 0.29, 1, 8).at(0, 2.95, 0.2, () => b.sphere(surf('#5a7fa8', 0.05, 0.6), 0.09, 0, 0, 0, 1, 14));
   }
   return { solid: b.build(), glass: null, light: [] };
 }

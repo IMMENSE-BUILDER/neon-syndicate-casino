@@ -115,6 +115,26 @@ export class Builder {
     return this;
   }
 
+  /** Append finished geometry, such as a catalogue model, at the current transform. */
+  put(g: THREE.BufferGeometry): this {
+    const m = this.top;
+    const nm = new THREE.Matrix3().getNormalMatrix(m);
+    const base = this.vertexCount;
+    const [p, n, c, r, u] = ['position', 'normal', 'color', 'aPbr', 'aUv'].map((k) => g.getAttribute(k));
+    for (let i = 0; i < p.count; i++) {
+      TMP.fromBufferAttribute(p, i).applyMatrix4(m);
+      NRM.fromBufferAttribute(n, i).applyMatrix3(nm).normalize();
+      this.pos.push(TMP.x, TMP.y, TMP.z);
+      this.nor.push(NRM.x, NRM.y, NRM.z);
+      this.col.push(c.getX(i), c.getY(i), c.getZ(i));
+      this.pbr.push(r.getX(i), r.getY(i), r.getZ(i), r.getW(i));
+      this.slots.push(0);
+      this.uvs.push(u.getX(i), u.getY(i));
+    }
+    for (const i of g.index!.array) this.idx.push(base + i);
+    return this;
+  }
+
   /** Box-project texture coordinates by the dominant world axis of each normal. */
   private project(from: number, k: number): void {
     for (let i = from; i < this.vertexCount; i++) {
@@ -272,23 +292,3 @@ export const halfMoon = (rx: number, rz: number, back: number): THREE.Shape => {
   s.closePath();
   return s;
 };
-
-/** Cloth thrown over something boxy: soft corners, a draped skirt and folds. */
-export function drape(w: number, h: number, d: number, seed: number): THREE.BufferGeometry {
-  const n = 40;
-  const rows: [number, number][] = [[1.12, 0], [1.05, 0.25], [1.0, 0.7], [0.97, 0.9], [0.86, 1], [0.4, 1.03], [0, 1.02]];
-  const g = new THREE.LatheGeometry(rows.map(([r, y]) => new THREE.Vector2(r, y)), n);
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const r = Math.hypot(x, z);
-    if (r < 1e-4) { p.setXYZ(i, 0, y * h, 0); continue; }
-    const a = Math.atan2(z, x);
-    const c = Math.cos(a), s = Math.sin(a);
-    const k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5);
-    const fold = 1 + Math.sin(a * 13 + seed) * 0.05 * Math.max(0, 1 - y) + Math.sin(a * 5 + seed * 2) * 0.03;
-    p.setXYZ(i, (c * k * r * fold * w) / 2, y * h + Math.sin(a * 3 + seed) * 0.03 * y, (s * k * r * fold * d) / 2);
-  }
-  g.computeVertexNormals();
-  return g;
-}

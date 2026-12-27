@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { LANDMARKS } from '../core/floors';
+import { type Wing, LANDMARKS } from '../core/floors';
 import { Builder, surf } from './geo';
 import type { Materials } from './material';
-import { neonBoard, painting, panelWall, ropeLine, Shell } from './shell';
+import { feature, lounge, treasury, wallWithBays, wingDoors } from './bays';
+import { kerb, neonBoard, painting, ropeLine, Shell, WING } from './shell';
 import { S } from './surfaces';
 import { zoneMap } from './zones';
 
@@ -15,12 +16,15 @@ export function floorPlane(w: number, d: number, mat: THREE.Material): THREE.Mes
   return m;
 }
 
+const H = 4.1;
+/** Bay floors sit level with the kerb. */
+const RAISE = 0.56;
+
 export class MainShell extends Shell {
   readonly ground: THREE.Mesh;
 
   constructor(mats: Materials) {
     super('1F', mats);
-    const H = 4.1;
     this.ground = floorPlane(this.w, this.d, mats.floor(zoneMap('1F'), new THREE.Vector2(this.w, this.d), 'main'));
     this.root.add(this.ground);
 
@@ -30,54 +34,58 @@ export class MainShell extends Shell {
     const slab = new Builder();
     slab.box(S.cut, this.w + 1, 0.9, this.d + 1, 0, -0.92, 0, 0.04);
     this.mesh(slab).layers.set(NO_REFLECT);
-    const kerb = new Builder();
-    for (let i = 0; i < 4; i++) this.side(kerb, i, (len) => {
-      const run = (a: number, c: number): void => {
-        kerb.box(S.cut, c - a, 0.62, 0.42, (a + c) / 2, 0, -0.21, 0.03).box(S.mahoganyDark, c - a, 0.56, 0.05, (a + c) / 2, 0, 0.02).box(S.brass, c - a, 0.035, 0.07, (a + c) / 2, 0.52, 0.03);
-      };
-      if (i === 2) { run(0, len - gap[1]); run(len - gap[0], len); } else run(i % 2 ? 0 : -0.42, i % 2 ? len : len + 0.42);
-    });
-    this.mesh(kerb);
+    // Each outer edge is split so the parts around an unbought wing can stay hidden.
+    const EAST = this.w - WING;
+    const spans: [side: number, a: number, c: number, wing?: string][] = [
+      [0, WING, EAST], [0, 0, WING, 'west'], [0, EAST, this.w, 'east'], [1, 0, this.d, 'west'], [3, 0, this.d, 'east'],
+      [2, WING, this.w - gap[1]], [2, this.w - gap[0], EAST], [2, 0, WING, 'east'], [2, EAST, this.w, 'west'],
+    ];
+    for (const wing of [undefined, 'west', 'east']) {
+      const b = new Builder();
+      for (const [i, a, c, id] of spans) if (id === wing) this.side(b, i, (len) => kerb(b, a - (i % 2 === 0 && a === 0 ? 0.42 : 0), c + (i % 2 === 0 && c === len ? 0.42 : 0)));
+      this.gate(this.mesh(b), wing);
+    }
 
     const north = new Builder();
-    this.side(north, 0, (len) => {
-      panelWall(north, len, H, { skip: [[9.8, 12.2], [35.8, 38.2]] });
-      neonBoard(north, 'neonSyndicate', 24, 2.55, 0.14, 4.6, 2.3);
-      painting(north, 0, 5.7, 2.35, 0.09, 1.6, 1.15);
-      painting(north, 1, 17.1, 2.35, 0.09, 1.6, 1.15);
-      painting(north, 2, 43.6, 2.35, 0.09, 1.6, 1.15);
+    this.side(north, 0, () => {
+      wallWithBays(north, WING, EAST, H, RAISE, [lounge(13.4, 20.6), treasury(28, 34)], { skip: [[9.8, 12.2], [35.8, 38.2]] });
+      feature(north, 24.3, 5.6, H);
       arch(north, 11, H);
       arch(north, 37, H);
     });
     this.cutaway(north, 0, -1);
-    const west = new Builder();
-    this.side(west, 1, (len) => {
-      panelWall(west, len, H);
-      neonBoard(west, 'neonLucky', len * 0.3, 2.6, 0.14, 3.3, 1.1);
-      neonBoard(west, 'neonJackpot', len * 0.7, 2.6, 0.14, 3.3, 1.1);
-    });
-    this.cutaway(west, -1, 0);
     const south = new Builder();
-    this.side(south, 2, (len) => {
-      const a = len - gap[1], c = len - gap[0];
-      panelWall(south, a, H);
-      south.at(c, 0, 0, () => panelWall(south, len - c, H));
-      neonBoard(south, 'neonRoyal', 8, 2.6, 0.14, 3.3, 1.1);
-      neonBoard(south, 'neonJackpot', len - 8, 2.6, 0.14, 3.3, 1.1);
+    this.side(south, 2, () => {
+      wallWithBays(south, WING, this.w - gap[1], H, RAISE, []);
+      wallWithBays(south, this.w - gap[0], EAST, H, RAISE, []);
+      neonBoard(south, 'neonRoyal', 14, 2.6, 0.14, 3.3, 1.1);
+      neonBoard(south, 'neonJackpot', this.w - 14, 2.6, 0.14, 3.3, 1.1);
     });
     this.cutaway(south, 0, 1);
-    const east = new Builder();
-    this.side(east, 3, (len) => {
-      panelWall(east, len, H);
-      neonBoard(east, 'neonRoyal', len * 0.3, 2.6, 0.14, 3.3, 1.1);
-      neonBoard(east, 'neonLucky', len * 0.7, 2.6, 0.14, 3.3, 1.1);
-    });
-    this.cutaway(east, 1, 0);
+    // Walls of the wings themselves.
+    for (const [i, a, c, id] of spans) {
+      if (!id) continue;
+      const b = new Builder();
+      this.side(b, i, () => {
+        if (i % 2) this.gallery(b, this.d, null); else { wallWithBays(b, a, c, H, RAISE, []); painting(b, i ? 1 : 2, (a + c) / 2, 2.35, 0.09, 1.6, 1.15); }
+      });
+      const n = [[0, -1], [-1, 0], [0, 1], [1, 0]][i];
+      this.cutaway(b, n[0], n[1]).wing = id;
+    }
 
     this.shafts(() => 1, 3.05);
     this.entrance();
     this.syncWings({ wings: [] } as never);
   }
+
+  /** Long side wall with raised lounges between the signs. */
+  private gallery(b: Builder, len: number, doors: Wing | null): void {
+    wallWithBays(b, 0, len, H, RAISE, [lounge(3.4, 10.4), lounge(15.6, 22.6), lounge(27.8, 34.8)]);
+    neonBoard(b, 'neonLucky', 13, 2.75, 0.14, 3.3, 1.1);
+    if (doors) wingDoors(b, 25.2); else neonBoard(b, 'neonJackpot', 25.2, 2.75, 0.14, 3.3, 1.1);
+  }
+
+  protected partition(b: Builder, w: Wing, len: number): void { this.gallery(b, len, w); }
 
   /** Stone portal with brass and glass doors, a canopy sign and a red carpet to the street. */
   private entrance(): void {

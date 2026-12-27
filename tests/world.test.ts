@@ -38,7 +38,8 @@ describe('building models', () => {
 describe('vault cash', () => {
   it('grows with the vault, is empty at zero and is capped', () => {
     expect(bricksFor(0)).toBe(0);
-    expect(bricksFor(1)).toBe(1);
+    expect(bricksFor(1)).toBeGreaterThan(0);
+    expect(bricksFor(1.4e6)).toBeGreaterThan(bricksFor(75e6) * 0.25);
     expect(bricksFor(5e6)).toBeGreaterThan(bricksFor(1e6));
     expect(bricksFor(1e12)).toBe(bricksFor(75e6));
   });
